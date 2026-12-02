@@ -22,6 +22,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -193,6 +194,52 @@ public class ReservationEmailNotifier {
             }
         } catch (Exception error) {
             logFailure("cancellation", error);
+        }
+    }
+
+    /**
+     * An admin closed dates (Bookable Dates) and these reservations were cancelled by
+     * it. Each organizer gets one email per reservation. The admin gets no copy: they
+     * confirmed the whole list on screen before saving.
+     */
+    @Async(AsyncConfig.MAIL_EXECUTOR)
+    public void reservationsCancelledByClosure(List<JsonNode> events, JsonNode actingUser) {
+        if (events == null) {
+            return;
+        }
+
+        User actor = null;
+        try {
+            actor = actingUser(actingUser);
+        } catch (Exception error) {
+            logFailure("closure cancellation", error);
+        }
+        Map<Long, User> organizers = new HashMap<>();
+
+        for (JsonNode event : events) {
+            // One reservation that can't be mailed must not stop the rest
+            try {
+                Long hostId = notifiableHostId(event);
+                if (hostId == null) {
+                    continue;
+                }
+                if (!organizers.containsKey(hostId)) {
+                    organizers.put(hostId, findUser(hostId));
+                }
+
+                User organizer = organizers.get(hostId);
+                if (!canReceive(organizer)) {
+                    continue;
+                }
+
+                boolean byOrganizer = actor == null || actor.id() == hostId || sameAddress(actor, organizer);
+                sendCancelled(organizer.email(), event,
+                    "Your reservation in " + EmailLinks.ROOM
+                        + " has been cancelled because the room is no longer available for booking on that date.",
+                    byOrganizer ? null : new Detail("Cancelled by", actor.name()));
+            } catch (Exception error) {
+                logFailure("closure cancellation", error);
+            }
         }
     }
 

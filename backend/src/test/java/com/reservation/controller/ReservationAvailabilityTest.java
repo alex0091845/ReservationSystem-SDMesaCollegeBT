@@ -24,7 +24,9 @@ class ReservationAvailabilityTest {
     private final AuthService auth = mock(AuthService.class);
     private final HttpServletRequest request = mock(HttpServletRequest.class);
     private final ReservationAvailabilityService availability = new ReservationAvailabilityService(supabase, mapper);
-    private final ReservationAvailabilityController settings = new ReservationAvailabilityController(availability);
+    private final ReservationEmailNotifier closureNotifier = mock(ReservationEmailNotifier.class);
+    private final ReservationAvailabilityController settings =
+        new ReservationAvailabilityController(availability, closureNotifier);
     private final ReservationController events = new ReservationController(
         supabase, mapper, auth, availability, mock(ReservationEmailNotifier.class)
     );
@@ -121,12 +123,12 @@ class ReservationAvailabilityTest {
         when(supabase.postResponse(eq("rpc/save_reservation_availability"), anyString()))
             .thenReturn(new SupabaseClient.SupabaseResponse(200,
                 "{\"last_bookable_date\":\"2099-01-31\",\"invalid_dates\":[\"2099-01-04\"],\"version\":4}"));
-        assertEquals(HttpStatus.OK, settings.save(body).getStatusCode());
+        assertEquals(HttpStatus.OK, settings.save(body, request).getStatusCode());
         verify(supabase).postResponse(eq("rpc/save_reservation_availability"), argThat(json ->
             mapper.readTree(json).path("p_version").asLong() == 3 && json.contains("2099-01-04")));
         when(supabase.postResponse(eq("rpc/save_reservation_availability"), anyString()))
             .thenReturn(new SupabaseClient.SupabaseResponse(409, "{\"code\":\"40001\"}"));
-        assertEquals(HttpStatus.CONFLICT, settings.save(body).getStatusCode());
+        assertEquals(HttpStatus.CONFLICT, settings.save(body, request).getStatusCode());
     }
 
     @Test
@@ -137,7 +139,7 @@ class ReservationAvailabilityTest {
             "{\"last_bookable_date\":null,\"invalid_dates\":[],\"version\":0}",
             "{\"last_bookable_date\":\"2099-01-31\",\"invalid_dates\":[],\"version\":-1}"
         }) {
-            assertEquals(HttpStatus.BAD_REQUEST, settings.save(mapper.readTree(json)).getStatusCode());
+            assertEquals(HttpStatus.BAD_REQUEST, settings.save(mapper.readTree(json), request).getStatusCode());
         }
         verify(supabase, never()).postResponse(eq("rpc/save_reservation_availability"), anyString());
     }
@@ -241,14 +243,14 @@ class ReservationAvailabilityTest {
         when(supabase.postResponse(eq("rpc/save_reservation_availability"), anyString()))
             .thenReturn(new SupabaseClient.SupabaseResponse(200,
                 "{\"requires_confirmation\":true,\"reservations\":[{\"id\":7,\"title\":\"Planned meeting\"}]}"));
-        var review = settings.save(input);
+        var review = settings.save(input, request);
         assertEquals(HttpStatus.CONFLICT, review.getStatusCode());
         assertTrue(mapper.valueToTree(review.getBody()).path("conflicting_reservations").isArray());
         ((tools.jackson.databind.node.ObjectNode) input).putArray("confirmed_cancellations").add(7);
         when(supabase.postResponse(eq("rpc/save_reservation_availability"), anyString()))
             .thenReturn(new SupabaseClient.SupabaseResponse(200,
                 "{\"last_bookable_date\":\"2099-01-31\",\"invalid_dates\":[\"2099-01-04\"],\"version\":1}"));
-        assertEquals(HttpStatus.OK, settings.save(input).getStatusCode());
+        assertEquals(HttpStatus.OK, settings.save(input, request).getStatusCode());
         verify(supabase).postResponse(eq("rpc/save_reservation_availability"), argThat(json ->
             mapper.readTree(json).path("p_confirmed_cancellations").path(0).asInt() == 7));
     }
@@ -257,7 +259,7 @@ class ReservationAvailabilityTest {
     void invalidCancellationIdsNeverReachTheDatabase() {
         for (String ids : new String[] { "[null]", "[-1]", "[1.5]", "[\"7\"]", "{}" }) {
             var input = mapper.readTree("{\"last_bookable_date\":\"2099-01-31\",\"invalid_dates\":[],\"version\":0,\"confirmed_cancellations\":" + ids + "}");
-            assertEquals(HttpStatus.BAD_REQUEST, settings.save(input).getStatusCode());
+            assertEquals(HttpStatus.BAD_REQUEST, settings.save(input, request).getStatusCode());
         }
         verify(supabase, never()).postResponse(anyString(), anyString());
     }
