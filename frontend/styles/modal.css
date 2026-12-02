@@ -48,9 +48,9 @@
 }
 
 .share-link-modal {
-    width: 510px;
-    height: 220px;
-    max-width: none;
+    width: 90vw;
+    height: auto;
+    max-width: 510px;
     max-height: none;
     overflow-y: auto;
     border-radius: var(--radius-modal);
@@ -63,6 +63,7 @@
     display: flex;
     justify-content: center;
     align-items: center;
+    overflow-wrap: anywhere;
     margin: 30px;
     color: #111827;
     font-size: 18px;
@@ -74,6 +75,7 @@
     justify-content: center;
     align-items: center;
     height: 30px;
+    margin: 10px;
 }
 
 .qr-modal-overlay {
