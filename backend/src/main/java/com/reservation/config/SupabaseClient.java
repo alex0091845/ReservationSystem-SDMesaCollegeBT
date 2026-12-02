@@ -17,6 +17,7 @@ public class SupabaseClient {
     public record SupabaseResponse(int statusCode, String body) {
         private static final ObjectMapper RESPONSE_MAPPER = new ObjectMapper();
         private static final String POSTGRES_FOREIGN_KEY_VIOLATION = "23503";
+        private static final String POSTGRES_UNIQUE_VIOLATION = "23505";
 
         public boolean isSuccessful() {
             return statusCode >= 200 && statusCode < 300;
@@ -26,10 +27,18 @@ public class SupabaseClient {
         // SQLSTATE. 23503 means another table still references this row, which is
         // what a delete hits when child records exist.
         public boolean isForeignKeyViolation() {
+            return hasSqlState(POSTGRES_FOREIGN_KEY_VIOLATION);
+        }
+
+        // 23505: an insert collided with an existing primary key or unique index
+        // (PostgREST answers 409). For a claim-style insert it means "already done".
+        public boolean isUniqueViolation() {
+            return hasSqlState(POSTGRES_UNIQUE_VIOLATION);
+        }
+
+        private boolean hasSqlState(String sqlState) {
             try {
-                return POSTGRES_FOREIGN_KEY_VIOLATION.equals(
-                    RESPONSE_MAPPER.readTree(body).path("code").asText()
-                );
+                return sqlState.equals(RESPONSE_MAPPER.readTree(body).path("code").asText());
             } catch (Exception ignored) {
                 return false;
             }

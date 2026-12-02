@@ -50,6 +50,7 @@ direct Supabase REST request. The browser calls the Java backend, which uses a s
 | Database key | New `sb_*` keys are sent in `apikey`, not as a Bearer token. The current `sb_secret` key stays on EC2 and bypasses RLS, so backend authorization remains required. |
 | Error responses | Database error bodies are not returned to callers. API responses include `Cache-Control: no-store`, `X-Content-Type-Options`, `X-Frame-Options`, and `Referrer-Policy` headers. |
 | Dependencies | Updated the backend to Spring Boot 4.1.1 and moved the application to its managed Jackson 3 packages. |
+| Email (R7, R8) | `EmailLayout` HTML-escapes every value it puts in an email, because titles and descriptions are typed by users. Buttons are only rendered for absolute `http`/`https` links, which keeps `javascript:` or `data:` URLs out of an `href`. Line breaks and control characters are flattened out of subjects, and a recipient or `MAIL_FROM` containing a line break is refused rather than repaired, so user text can't add mail headers. Each email has one recipient, and emails go only to the people involved in the reservation: its organizer, the previous organizer when it is reassigned, and an admin who cancelled it. Attendees are never emailed. The organizer lookup selects `id`, `email`, names and `enabled` only, never `password_hash`, and only accepts a positive whole-number host ID in its query. Logs record the subject (which contains the event title) and the recipient count, never the body or the address. |
 | Regression checks | Added automated checks for private-event masking, staff access, disabled accounts, token hashing, origin checks, and secret-key headers. |
 
 ## Database changes
@@ -59,6 +60,13 @@ and deletes existing `sessions` rows, so users had to sign in again. The follow-
 was also run. It does not alter grants or session rows. These controls are intended for the current
 backend-only architecture. Another trusted application that accesses Supabase directly would need
 its own authorized access design before these deny policies are changed.
+
+The reminder emails (R8) add another backend-only table, `event_reminders`. It is not in the
+seven-table script below; [`backend/sql/event_reminders.sql`](../backend/sql/event_reminders.sql)
+sets it up on its own. That script enables RLS, adds the same restrictive `deny_direct_api_access`
+policy for `anon` and `authenticated`, revokes all privileges from `PUBLIC`, `anon` and
+`authenticated`, and grants `service_role` only `SELECT` and `INSERT`. To include it in the
+verification queries below, add `'event_reminders'` to their table lists.
 
 The follow-up policy SQL, in a form that can be rerun, is:
 
@@ -172,7 +180,9 @@ These are external settings. They are not changed by repository commits.
 
 Keep `/etc/reservation-backend.env` out of source control and the container image. On EC2, check
 file permissions without printing the values. Use a distinct Supabase secret key for this backend,
-and rotate it if its full value was exposed. The key prefix alone is not the secret value.
+and rotate it if its full value was exposed. The key prefix alone is not the secret value. Once email
+is enabled, the same file holds the SMTP password (`MAIL_PASSWORD`), which needs the same care and
+should be rotated with the SMTP provider if it is exposed.
 
 ## Verification completed in this checkout
 

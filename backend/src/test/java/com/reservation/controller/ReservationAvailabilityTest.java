@@ -3,6 +3,7 @@ package com.reservation.controller;
 import com.reservation.config.SupabaseClient;
 import com.reservation.services.AuthService;
 import com.reservation.services.ReservationAvailabilityService;
+import com.reservation.services.ReservationEmailNotifier;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,7 +25,9 @@ class ReservationAvailabilityTest {
     private final HttpServletRequest request = mock(HttpServletRequest.class);
     private final ReservationAvailabilityService availability = new ReservationAvailabilityService(supabase, mapper);
     private final ReservationAvailabilityController settings = new ReservationAvailabilityController(availability);
-    private final ReservationController events = new ReservationController(supabase, mapper, auth, availability);
+    private final ReservationController events = new ReservationController(
+        supabase, mapper, auth, availability, mock(ReservationEmailNotifier.class)
+    );
 
     @BeforeEach
     void setup() {

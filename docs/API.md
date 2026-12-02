@@ -400,6 +400,10 @@ are an admin, who may create for anyone.
 **Success — `201`**: an array containing the created row, including its new `id`. (The status comes
 straight from PostgREST, so treat `2xx` rather than exactly `201` as success.)
 
+**Email:** the reservation's host (the organizer) gets a "Reservation confirmed" email, also when an
+admin booked it for them. The admin gets no copy. See
+[gotcha 10](#10-emails-are-a-side-effect-never-part-of-the-response).
+
 **Errors**
 
 | Status | Body | Cause |
@@ -427,6 +431,9 @@ Creates many events in **one** database insert. Accepts either a bare array or `
 ```
 
 **Success** — array of all created rows, in request order.
+
+**Email:** each organizer in the batch gets **one** "Reservations confirmed" email listing all of
+their dates, not one email per date.
 
 **Errors** — **all or nothing**: every element is validated *before* anything is inserted, so a
 single bad element aborts the whole request and nothing is written. Messages are prefixed with the
@@ -485,6 +492,8 @@ Set the same `recurrence_group_id` on the template for every occurrence to be de
 
 **Success** — array of all created rows.
 
+**Email:** the same as batch: one summary email to the organizer, listing every date.
+
 **Errors**
 
 | Status | Body |
@@ -527,6 +536,11 @@ does a non-admin. Like every closure change, this also advances the availability
 
 **Success** — array containing the updated row.
 
+**Email:** when something the organizer would notice changed (title, time, event type, description,
+department, visibility or host), the organizer gets a "Reservation updated" email saying what
+changed. Moving the reservation to another host emails **both** the new and the previous host. A save
+that changes none of those fields sends nothing, and editing a closure's description never does.
+
 **Errors**
 
 | Status | Body |
@@ -566,6 +580,9 @@ else stays on record and can at most be cancelled (below). Check-ins are never d
 `attendees.event_id` has no `ON DELETE` rule, so a check-in that lands between the check and the
 delete makes Postgres refuse the delete, which also comes back as the `409` below.
 
+**Email:** on `204`, the organizer gets a "Reservation cancelled" email. When an admin deletes
+someone else's reservation, the admin gets their own copy too.
+
 **Errors**
 
 | Status | Body |
@@ -604,6 +621,11 @@ Only an active row is updated, so two cancels at once can't both apply. Saving B
 different: it always cancels, so the host can still see what happened to their reservation.
 
 **Success — `200`** with `{"outcome":"deleted"}` or `{"outcome":"cancelled","cancelled_at":"…"}`.
+
+**Email:** with either outcome, the organizer gets a "Reservation cancelled" email. When an admin
+cancels someone else's reservation, the email names the admin and the admin gets their own copy.
+Cancellations made by saving Bookable Dates send no email (see
+[Reservation availability](#reservation-availability)).
 
 **Errors**
 
@@ -1021,7 +1043,8 @@ shortening the cutoff cancels affected future or ongoing reservations.
 Confirmed cancellation sets `cancelled_at` on each affected reservation, the same as
 `POST /api/events/{id}/cancel`: the reservation and its check-ins stay on record, and its time is
 freed. Already-cancelled reservations are not listed again. Reopening a date does not restore
-cancelled reservations.
+cancelled reservations. Unlike `/cancel`, these cancellations **send no email**: they happen inside
+the database save, so the organizers are not notified. This is a known gap.
 
 Before any cancellation is applied, save returns `409` with `conflicting_reservations` containing
 the affected reservations' IDs, titles, and start/end timestamps. No changes are made. After the
@@ -1102,6 +1125,16 @@ Series deletion is N sequential requests from the browser, and is not atomic.
 
 Only the 5:00 PM end is checked server-side. The API accepts a 6 AM booking; the UI just never
 offers one.
+
+### 10. Emails are a side effect, never part of the response
+
+A successful create, batch, recurring, update, delete or cancel on `/api/events` also triggers a
+confirmation email (R7). The email is sent in the background after the response has been decided.
+Sending it, or failing to, **never changes the status code or the body**; a failed email only shows
+up in the server log. Emails go to the reservation's organizer (`host_user_id`), never to attendees.
+Closures and disabled accounts get none. With mail switched off (the default, `MAIL_ENABLED=false`),
+nothing is sent and each email is only logged. Reminders (R8) come from a scheduled job, not from any
+endpoint. How it works: [`BACKEND.md`](BACKEND.md#email-notifications-r7-and-r8).
 
 ---
 
