@@ -2,7 +2,7 @@
 
 A room reservation system for the Business & Technology (BT) building at **San Diego Mesa College**, built by the computer science students attending Mesa College.
 
-The app lets users browse and reserve rooms/events, manage attendees and event types, and gives admins a management view. It has a static frontend and a Spring Boot backend backed by Supabase (PostgreSQL).
+The app lets users browse and reserve rooms/events, manage attendees and event types, and gives admins a management view. Organizers can get confirmation and reminder emails for their reservations (off until SMTP is configured). It has a static frontend and a Spring Boot backend backed by Supabase (PostgreSQL).
 
 > **New to the project?** If you are new to web development, start with
 > [`docs/LEARNING.md`](docs/LEARNING.md) — prerequisites, learning resources, good first
@@ -109,6 +109,14 @@ Set these before starting the backend. `APP_CORS_ALLOWED_ORIGIN_PATTERNS` has **
 | `AUTH_COOKIE_SECURE`                |          | `true`  | Keep `true` in production; set `false` only for local http testing          |
 | `AUTH_COOKIE_SAME_SITE`             |          | `Lax`   | Session cookie policy. Use `Lax` for the current CloudFront `/api/*` same-origin route. `None` requires `AUTH_COOKIE_SECURE=true` |
 | `AUTH_SESSION_HOURS`                |          | `8`     | Session lifetime in hours                                                   |
+| `MAIL_ENABLED`                      |          | `false` | Turns email on. While it is not `true`, emails are only logged              |
+| `MAIL_HOST` / `MAIL_PORT`           |          | — / `587` | SMTP server (STARTTLS is required, SMTP login is on)                              |
+| `MAIL_USERNAME` / `MAIL_PASSWORD`   |          | —       | SMTP login. The password is a secret                                        |
+| `MAIL_FROM`                         |          | —       | Sender, e.g. `BT-216 Events <reservations@example.com>`                     |
+| `APP_FRONTEND_BASE_URL`             |          | —       | Public site address, used for links in emails                               |
+| `MAIL_REMINDER_HOURS_BEFORE`        |          | `24`    | When the reminder email goes out. Two more reminder settings are in [`docs/BACKEND.md`](docs/BACKEND.md#environment-variables) |
+
+Email setup for production is in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#enabling-email).
 
 Example (macOS/Linux):
 
@@ -184,7 +192,7 @@ All routes are under `/api`. Sessions are cookie-based (`session_id`).
 
 ## Database
 
-- **Schema:** `erd.sql` — tables (`users`, `user_roles`, `events`, `event_types`, `attendees`, `sessions`, `reservation_drafts`).
+- **Schema:** `erd.sql` — tables (`users`, `user_roles`, `events`, `event_types`, `attendees`, `sessions`, `reservation_drafts`, `event_reminders`). On an existing database, create `event_reminders` (used by reminder emails) with `backend/sql/event_reminders.sql` instead.
 - **Seed data:** `testData.sql`.
 
 Apply them to your Supabase/PostgreSQL instance (e.g. via the Supabase SQL editor) to set up the schema and sample data.
