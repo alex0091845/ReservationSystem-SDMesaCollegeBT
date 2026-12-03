@@ -46,8 +46,6 @@ public class ReservationEmailNotifier {
     // Same zone the controller validates booking hours in
     private static final ZoneId TIME_ZONE = ZoneId.of("America/Los_Angeles");
 
-    // A semester of weekly dates fits; anything longer is summarised, not listed
-    static final int MAX_LISTED_DATES = 30;
     private static final int MAX_SUBJECT_TITLE_LENGTH = 100;
 
     private static final DateTimeFormatter LONG_DATE = DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.US);
@@ -55,6 +53,9 @@ public class ReservationEmailNotifier {
     private static final DateTimeFormatter SUBJECT_TIME = DateTimeFormatter.ofPattern("EEE, MMM d, h:mm a", Locale.US);
     private static final DateTimeFormatter SUBJECT_DAY = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US);
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
+    // Every time in an email is Pacific time and says so: a reader elsewhere would
+    // otherwise take "11:00 AM" for their own clock.
+    private static final String ZONE_LABEL = " PT";
 
     private final SupabaseClient supabase;
     private final EmailService emailService;
@@ -248,20 +249,26 @@ public class ReservationEmailNotifier {
      * up. {@code now} is when the reminder goes out; it decides whether the email
      * says "today" or "tomorrow". Runs on the caller's thread: the caller is the
      * reminder job, so there is no request waiting on the organizer lookup.
+     *
+     * Returns false when the reminder should have gone out but did not (the organizer
+     * could not be looked up, or the mail server did not take the message), so the
+     * job can try again. True when it was sent or there is nobody to send it to.
      */
-    public void reservationReminder(JsonNode event, Instant now) {
+    public boolean reservationReminder(JsonNode event, Instant now) {
         try {
             Long hostId = notifiableHostId(event);
             if (hostId == null) {
-                return;
+                return true;
             }
 
             User organizer = findUser(hostId);
-            if (canReceive(organizer)) {
-                sendReminder(organizer, event, now);
+            if (!canReceive(organizer)) {
+                return true;
             }
+            return sendReminder(organizer, event, now);
         } catch (Exception error) {
             logFailure("reminder", error);
+            return false;
         }
     }
 
@@ -306,14 +313,11 @@ public class ReservationEmailNotifier {
         details.add(new Detail("Department", shared(sorted, event -> text(event, "department"))));
         details.add(new Detail("Visibility", shared(sorted, ReservationEmailNotifier::visibility)));
 
-        for (int index = 0; index < Math.min(count, MAX_LISTED_DATES); index++) {
+        for (int index = 0; index < count; index++) {
             JsonNode event = sorted.get(index);
             String when = whenLine(instant(event, "start_time"), instant(event, "end_time"), SHORT_DATE);
             String row = sharedTitle == null ? title(event) + " — " + when : when;
             details.add(new Detail(index == 0 ? "Dates" : null, row));
-        }
-        if (count > MAX_LISTED_DATES) {
-            details.add(new Detail(null, "and " + (count - MAX_LISTED_DATES) + " more"));
         }
 
         // No calendar button: a Google Calendar link holds a single occurrence
@@ -394,13 +398,15 @@ public class ReservationEmailNotifier {
         ));
     }
 
-    private void sendReminder(User organizer, JsonNode event, Instant now) {
+    // Sent on this thread, not queued: the reminder job needs to know whether it went out
+    private boolean sendReminder(User organizer, JsonNode event, Instant now) {
         String title = title(event);
         Instant start = instant(event, "start_time");
         Instant end = instant(event, "end_time");
         String startsAt = relativeStart(start, now);
 
-        send(organizer.email(), reminderSubject(title, start, startsAt), new Content(
+        return emailService.sendNow(EmailLayout.toMessage(List.of(organizer.email()),
+            reminderSubject(title, start, startsAt), new Content(
             "Your reservation is coming up",
             title,
             whenLine(start, end, LONG_DATE),
@@ -410,7 +416,7 @@ public class ReservationEmailNotifier {
             viewReservation(event),
             viewCalendar(),
             addToCalendar(event, title, start, end)
-        ));
+        )));
     }
 
     private static String cancelledIntro(boolean byOrganizer, User actor) {
@@ -563,10 +569,10 @@ public class ReservationEmailNotifier {
 
     private static String subject(String prefix, String title, Instant start) {
         return prefix + ": " + forSubject(title)
-            + (start == null ? "" : " — " + SUBJECT_TIME.format(start.atZone(TIME_ZONE)));
+            + (start == null ? "" : " — " + SUBJECT_TIME.format(start.atZone(TIME_ZONE)) + ZONE_LABEL);
     }
 
-    // "Reminder: Office Hours — tomorrow at 11:00 AM", or the date when it is further out
+    // "Reminder: Office Hours — tomorrow at 11:00 AM PT", or the date when it is further out
     private static String reminderSubject(String title, Instant start, String startsAt) {
         if (startsAt == null) {
             return subject("Reminder", title, start);
@@ -574,7 +580,7 @@ public class ReservationEmailNotifier {
         return "Reminder: " + forSubject(title) + " — " + startsAt;
     }
 
-    // "today at 11:00 AM" or "tomorrow at 11:00 AM" by the Pacific calendar (a UTC
+    // "today at 11:00 AM PT" or "tomorrow at 11:00 AM PT" by the Pacific calendar (a UTC
     // date would say "today" on the evening before); null when it is neither.
     private static String relativeStart(Instant start, Instant now) {
         if (start == null || now == null) {
@@ -591,7 +597,7 @@ public class ReservationEmailNotifier {
         } else {
             return null;
         }
-        return day + " at " + TIME.format(from);
+        return day + " at " + TIME.format(from) + ZONE_LABEL;
     }
 
     private static String forSubject(String title) {
@@ -610,7 +616,7 @@ public class ReservationEmailNotifier {
         return flat.isEmpty() ? "Reservation" : flat;
     }
 
-    // e.g. "Thursday, November 26, 2026 · 11:00 AM – 12:00 PM"
+    // e.g. "Thursday, November 26, 2026 · 11:00 AM – 12:00 PM PT"
     private static String whenLine(Instant start, Instant end, DateTimeFormatter dateFormat) {
         if (start == null) {
             return null;
@@ -619,13 +625,13 @@ public class ReservationEmailNotifier {
         ZonedDateTime from = start.atZone(TIME_ZONE);
         String line = dateFormat.format(from) + " · " + TIME.format(from);
         if (end == null) {
-            return line;
+            return line + ZONE_LABEL;
         }
 
         ZonedDateTime to = end.atZone(TIME_ZONE);
         return line + " – " + (to.toLocalDate().equals(from.toLocalDate())
             ? TIME.format(to)
-            : dateFormat.format(to) + " · " + TIME.format(to));
+            : dateFormat.format(to) + " · " + TIME.format(to)) + ZONE_LABEL;
     }
 
     private static String visibility(JsonNode event) {

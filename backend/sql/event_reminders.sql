@@ -25,9 +25,10 @@ DROP POLICY IF EXISTS deny_direct_api_access ON public.event_reminders;
 CREATE POLICY deny_direct_api_access ON public.event_reminders
   AS RESTRICTIVE FOR ALL TO anon, authenticated USING (false) WITH CHECK (false);
 REVOKE ALL ON public.event_reminders FROM PUBLIC, anon, authenticated;
--- INSERT claims a reminder; SELECT lets PostgREST return the inserted row. The cascade
--- runs as the table owner, so deleting an event needs no DELETE grant here.
-GRANT SELECT, INSERT ON public.event_reminders TO service_role;
+-- INSERT claims a reminder; SELECT lets PostgREST return the inserted row; DELETE lets
+-- the backend release a claim whose email could not be sent, so the next run retries it.
+-- (The cascade runs as the table owner, so deleting an event does not rely on this.)
+GRANT SELECT, INSERT, DELETE ON public.event_reminders TO service_role;
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

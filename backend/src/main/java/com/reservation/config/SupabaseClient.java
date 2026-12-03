@@ -36,6 +36,12 @@ public class SupabaseClient {
             return hasSqlState(POSTGRES_UNIQUE_VIOLATION);
         }
 
+        // A delete asks PostgREST for the rows it removed. "[]" means the filter matched
+        // nothing: the row was already gone, although the status still says success.
+        public boolean deletedNothing() {
+            return isSuccessful() && body != null && body.strip().equals("[]");
+        }
+
         private boolean hasSqlState(String sqlState) {
             try {
                 return sqlState.equals(RESPONSE_MAPPER.readTree(body).path("code").asText());
@@ -142,6 +148,8 @@ public class SupabaseClient {
                 .timeout(REQUEST_TIMEOUT)
                 .headers(authHeaders())
                 .header("Content-Type", "application/json")
+                // Without this PostgREST answers 204 even when no row matched
+                .header("Prefer", "return=representation")
                 .DELETE()
                 .build();
 

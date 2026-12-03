@@ -348,6 +348,10 @@ public class ReservationController {
         // someone checks in after the check above, Postgres refuses the delete instead.
         SupabaseClient.SupabaseResponse deleted = supabase.delete("events?id=eq." + id);
 
+        // Another request removed it first: nothing was deleted here, so no second email
+        if (deleted.deletedNothing()) {
+            return jsonError(404, "Reservation not found.");
+        }
         if (deleted.isSuccessful()) {
             notifySafely(() -> emailNotifier.reservationCancelled(existingEvent, getCurrentUser(request)));
         }
@@ -384,6 +388,10 @@ public class ReservationController {
         if (deletionBlockedReason(id, existingEvent) == null) {
             SupabaseClient.SupabaseResponse deleted = supabase.delete("events?id=eq." + id);
 
+            // Another request removed it first: nothing was deleted here, so no second email
+            if (deleted.deletedNothing()) {
+                return jsonError(404, "Reservation not found.");
+            }
             if (deleted.isSuccessful()) {
                 notifySafely(() -> emailNotifier.reservationCancelled(existingEvent, getCurrentUser(request)));
                 return cancelOutcome("deleted", null);

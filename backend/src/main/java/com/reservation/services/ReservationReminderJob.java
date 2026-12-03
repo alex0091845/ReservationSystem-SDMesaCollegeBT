@@ -22,7 +22,8 @@ import java.util.concurrent.TimeUnit;
  * What was sent is recorded in {@code event_reminders}, keyed by event and start
  * time, so a reservation moved to a new time gets a fresh reminder. Each reminder is
  * claimed (its row inserted) before it is sent and only a successful insert sends,
- * so a reminder goes out at most once, even if two backends run this job.
+ * so a reminder goes out at most once, even if two backends run this job. A claim
+ * whose email did not go out is released again, so the next run retries it.
  */
 @Service
 public class ReservationReminderJob {
@@ -76,8 +77,8 @@ public class ReservationReminderJob {
                 if (claim == Claim.STOP) {
                     return;
                 }
-                if (claim == Claim.SEND) {
-                    notifier.reservationReminder(event, now);
+                if (claim == Claim.SEND && !notifier.reservationReminder(event, now)) {
+                    release(event);
                 }
             }
         } catch (Exception error) {
@@ -140,5 +141,26 @@ public class ReservationReminderJob {
         log.warn("Reservation reminders paused: a reminder could not be recorded (HTTP {}). "
             + "Has backend/sql/event_reminders.sql been applied?", response.statusCode());
         return Claim.STOP;
+    }
+
+    // The reminder was claimed but never went out (mail server down, organizer lookup
+    // failed). Removing the claim lets the next run try again while the reservation is
+    // still inside the window. If the claim can't be removed, the reminder is lost,
+    // which is what happened to every failed reminder before this.
+    private void release(JsonNode event) {
+        try {
+            Long eventId = ReservationEmailNotifier.positiveId(event.path("id"));
+            Instant start = ReservationEmailNotifier.instant(event, "start_time");
+            SupabaseClient.SupabaseResponse response = supabase.delete(
+                "event_reminders?event_id=eq." + eventId + "&start_time=eq." + start);
+
+            if (!response.isSuccessful()) {
+                log.warn("A reminder that could not be sent will not be retried (HTTP {}). "
+                    + "Has the latest backend/sql/event_reminders.sql been applied?", response.statusCode());
+            }
+        } catch (Exception error) {
+            log.warn("A reminder that could not be sent will not be retried: {}",
+                error.getClass().getSimpleName());
+        }
     }
 }

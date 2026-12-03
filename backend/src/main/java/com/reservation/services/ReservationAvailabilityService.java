@@ -15,7 +15,6 @@ import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -133,7 +132,10 @@ public class ReservationAvailabilityService {
         return rows;
     }
 
-    // Of the rows that were booked before the save, the ones that are cancelled now
+    // Of the rows that were booked before the save, the ones that are cancelled now.
+    // Returned as they are after the save, not as they were read before it: if the
+    // reservation was handed to another host in between, the email must go to the
+    // host it was cancelled for.
     private List<JsonNode> cancelledAmong(List<JsonNode> before) {
         List<JsonNode> cancelled = new ArrayList<>();
         if (before.isEmpty()) return cancelled;
@@ -142,13 +144,10 @@ public class ReservationAvailabilityService {
             for (JsonNode row : before) {
                 if (row.path("id").canConvertToInt()) ids.add(row.path("id").asInt());
             }
+            if (ids.isEmpty()) return cancelled;
             JsonNode found = mapper.readTree(supabase.get(
-                "events?id=in.(" + joined(ids) + ")&cancelled_at=not.is.null&select=id"));
-            Set<Integer> cancelledIds = new HashSet<>();
-            if (found != null && found.isArray()) found.forEach(row -> cancelledIds.add(row.path("id").asInt()));
-            for (JsonNode row : before) {
-                if (cancelledIds.contains(row.path("id").asInt())) cancelled.add(row);
-            }
+                "events?id=in.(" + joined(ids) + ")&cancelled_at=not.is.null&is_closure=eq.false&select=*"));
+            if (found != null && found.isArray()) found.forEach(cancelled::add);
         } catch (Exception error) {
             log.warn("Cancelled reservations could not be read, so no email will follow: {}",
                 error.getClass().getSimpleName());

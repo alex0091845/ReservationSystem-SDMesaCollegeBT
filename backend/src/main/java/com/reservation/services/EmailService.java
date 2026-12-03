@@ -61,9 +61,18 @@ public class EmailService {
      */
     @Async(AsyncConfig.MAIL_EXECUTOR)
     public void send(EmailMessage message) {
+        sendNow(message);
+    }
+
+    /**
+     * Sends the message on the caller's thread and reports whether the SMTP server
+     * accepted it. For callers that need the outcome (the reminder job retries a
+     * reminder that did not go out). Never throws.
+     */
+    public boolean sendNow(EmailMessage message) {
         try {
             if (message == null) {
-                return;
+                return false;
             }
 
             List<String> recipients = cleanRecipients(message.to());
@@ -73,10 +82,11 @@ public class EmailService {
             boolean configured = isConfigured(mailSender, fromAddress);
 
             if (!enabled || !configured || recipients.isEmpty()) {
-                // Bodies are never logged: they can contain private event details.
-                log.info("Email not sent (enabled={}, configured={}): subject=\"{}\", recipients={}",
-                    enabled, configured, subject, recipients.size());
-                return;
+                // Neither the body nor the subject is logged: both can carry the
+                // title of a private event.
+                log.info("Email not sent (enabled={}, configured={}): recipients={}",
+                    enabled, configured, recipients.size());
+                return false;
             }
 
             MimeMessage mime = mailSender.createMimeMessage();
@@ -88,10 +98,12 @@ public class EmailService {
             mime.setContent(buildBody(message));
 
             mailSender.send(mime);
-            log.info("Email sent: subject=\"{}\", recipients={}", subject, recipients.size());
+            log.info("Email sent: recipients={}", recipients.size());
+            return true;
         } catch (Exception e) {
             // Only the exception type and message: no body, no credentials.
             log.warn("Email could not be sent: {}: {}", e.getClass().getSimpleName(), e.getMessage());
+            return false;
         }
     }
 
