@@ -110,7 +110,7 @@ Set these before starting the backend. `APP_CORS_ALLOWED_ORIGIN_PATTERNS` has **
 | `AUTH_COOKIE_SAME_SITE`             |          | `Lax`   | Session cookie policy. Use `Lax` for the current CloudFront `/api/*` same-origin route. `None` requires `AUTH_COOKIE_SECURE=true` |
 | `AUTH_SESSION_HOURS`                |          | `8`     | Session lifetime in hours                                                   |
 | `MAIL_ENABLED`                      |          | `false` | Turns email on. While it is not `true`, emails are only logged              |
-| `MAIL_HOST` / `MAIL_PORT`           |          | — / `587` | SMTP server (STARTTLS and SMTP login are on)                              |
+| `MAIL_HOST` / `MAIL_PORT`           |          | — / `587` | SMTP server (STARTTLS is required, SMTP login is on)                              |
 | `MAIL_USERNAME` / `MAIL_PASSWORD`   |          | —       | SMTP login. The password is a secret                                        |
 | `MAIL_FROM`                         |          | —       | Sender, e.g. `BT-216 Events <reservations@example.com>`                     |
 | `APP_FRONTEND_BASE_URL`             |          | —       | Public site address, used for links in emails                               |

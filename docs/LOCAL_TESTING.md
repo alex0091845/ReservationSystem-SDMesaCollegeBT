@@ -111,11 +111,11 @@ reminder before it starts. The launcher sets no `MAIL_*` variables, so email sta
 is sent, and each email the backend would have sent is logged in the PowerShell window instead:
 
 ```
-Email not sent (enabled=false, configured=false): subject="Reservation confirmed: CS Club — Wed, Mar 4, 9:00 AM", recipients=1
+Email not sent (enabled=false, configured=false): recipients=1
 ```
 
-That is enough to check that booking, editing and cancelling trigger the right email. The body is
-never logged. Reminders don't run at all while email is off.
+That is enough to check that booking, editing and cancelling trigger an email. Neither the subject
+nor the body is logged. Reminders don't run at all while email is off.
 
 To see the real emails, run a local SMTP catcher such as [Mailpit](https://mailpit.axllent.org/). It
 accepts every email on port `1025` and shows it in a web inbox at `http://localhost:8025`. Nothing
@@ -144,9 +144,9 @@ $env:APP_FRONTEND_BASE_URL = 'http://localhost:5500'
 Why the `MAIL_SMTP_AUTH` line: SMTP login is on by default. With login on and no username or
 password, the backend won't connect and logs
 `Email could not be sent: MailAuthenticationException: ...`. Mailpit needs no login, so the variable
-turns it off. STARTTLS
-(`mail.smtp.starttls.enable=true`) can stay on: it is only used when the server offers it, and Mailpit
-doesn't by default. If you use another catcher that offers STARTTLS with a self-signed certificate,
+turns it off. The same variable stops the backend from requiring STARTTLS, which Mailpit doesn't
+offer by default; with login on, the backend refuses to send to a server without it. If you use
+another catcher that offers STARTTLS with a self-signed certificate,
 also add `$env:SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE = 'false'`.
 
 `APP_FRONTEND_BASE_URL` makes the email buttons point at the local site. Without it the "View
@@ -157,7 +157,9 @@ To go back to log-only, delete those lines.
 
 **Reminders** also need the `event_reminders` table in the test Supabase project. In its SQL Editor,
 run [`backend/sql/event_reminders.sql`](../backend/sql/event_reminders.sql) once, the same way as the
-[availability script](BACKEND.md#reservation-availability-setup). Until then the PowerShell window
+[availability script](BACKEND.md#reservation-availability-setup). If the table is already there from
+an earlier version of the script, run it again: it now also lets the backend retry a reminder that
+could not be sent. Until then the PowerShell window
 shows `Reservation reminders paused: ...` whenever a reservation is due a reminder. To see one without
 waiting a day, also add `$env:MAIL_REMINDER_HOURS_BEFORE = '1'`, restart, and book a reservation that
 starts within the next hour; the reminder arrives within about 5 minutes. Remove that line again

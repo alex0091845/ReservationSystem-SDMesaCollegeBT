@@ -581,7 +581,8 @@ else stays on record and can at most be cancelled (below). Check-ins are never d
 delete makes Postgres refuse the delete, which also comes back as the `409` below.
 
 **Email:** on `204`, the organizer gets a "Reservation cancelled" email. When an admin deletes
-someone else's reservation, the admin gets their own copy too.
+someone else's reservation, the admin gets their own copy too. If another request removed the
+reservation first, this one answers `404` and sends no second email.
 
 **Errors**
 
@@ -624,7 +625,7 @@ different: it always cancels, so the host can still see what happened to their r
 
 **Email:** with either outcome, the organizer gets a "Reservation cancelled" email. When an admin
 cancels someone else's reservation, the email names the admin and the admin gets their own copy.
-Cancellations made by saving Bookable Dates send no email (see
+Cancellations made by saving Bookable Dates email the organizer as well (see
 [Reservation availability](#reservation-availability)).
 
 **Errors**
@@ -1043,8 +1044,9 @@ shortening the cutoff cancels affected future or ongoing reservations.
 Confirmed cancellation sets `cancelled_at` on each affected reservation, the same as
 `POST /api/events/{id}/cancel`: the reservation and its check-ins stay on record, and its time is
 freed. Already-cancelled reservations are not listed again. Reopening a date does not restore
-cancelled reservations. Unlike `/cancel`, these cancellations **send no email**: they happen inside
-the database save, so the organizers are not notified. This is a known gap.
+cancelled reservations. Like `/cancel`, these cancellations **email each organizer**: one
+"Reservation cancelled" email per reservation, saying the room is no longer available on that date.
+The admin who saved gets no copy.
 
 Before any cancellation is applied, save returns `409` with `conflicting_reservations` containing
 the affected reservations' IDs, titles, and start/end timestamps. No changes are made. After the

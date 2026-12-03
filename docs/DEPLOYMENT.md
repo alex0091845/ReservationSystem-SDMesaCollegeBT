@@ -60,7 +60,7 @@ Add these to `/etc/reservation-backend.env` (editing it needs `sudo`, e.g. `sudo
 |---|---|---|
 | `MAIL_ENABLED` | Master switch. Nothing is sent unless this is `true`. | `false` |
 | `MAIL_HOST` | Host name of the SMTP server. | empty (nothing is sent) |
-| `MAIL_PORT` | SMTP port. The backend uses STARTTLS and logs in, which is what port 587 expects. | `587` |
+| `MAIL_PORT` | SMTP port. The backend requires STARTTLS and logs in, which is what port 587 expects. | `587` |
 | `MAIL_USERNAME` | SMTP username from the provider. | empty |
 | `MAIL_PASSWORD` | SMTP password from the provider. **A secret**, same care as `SUPABASE_API_KEY`. | empty |
 | `MAIL_FROM` | Sender address, either `reservations@example.com` or `BT-216 Events <reservations@example.com>`. Must be an address the provider allows you to send from. | empty (nothing is sent) |
@@ -99,7 +99,7 @@ Any SMTP service works: the backend only needs a host, a port, a username and a 
 
 Run [`backend/sql/event_reminders.sql`](../backend/sql/event_reminders.sql) **once** in the production Supabase project's SQL editor (open a new query, paste the whole file, run it). It is safe to run again. Do not run the whole `erd.sql` against the existing database.
 
-The script creates the `event_reminders` table, where the backend records each reminder it sends so none goes out twice. Reservations and confirmation emails work without it. Only reminders wait for it: while email is on and the table is missing, the log shows
+The script creates the `event_reminders` table, where the backend records each reminder it sends so none goes out twice. If the table was created with an earlier version of the script, run it again: it now also grants the `DELETE` the backend needs to retry a reminder that could not be sent. Reservations and confirmation emails work without it. Only reminders wait for it: while email is on and the table is missing, the log shows
 
 ```
 Reservation reminders paused: a reminder could not be recorded (HTTP ...). Has backend/sql/event_reminders.sql been applied?
@@ -119,7 +119,7 @@ whenever a check finds a reservation due for a reminder. The order doesn't matte
 
    | Log line | Meaning |
    |---|---|
-   | `Email sent: subject="Reservation confirmed: ...", recipients=1` | Working. |
+   | `Email sent: recipients=1` | Working. Subjects are not logged, because they carry event titles. |
    | `Email not sent (enabled=false, ...)` | `MAIL_ENABLED` isn't `true` inside the container. Was the container recreated? |
    | `Email not sent (enabled=true, configured=false)` | `MAIL_HOST` is empty, or `MAIL_FROM` is missing or not a valid address (check for quotes). |
    | `Email not sent (enabled=true, configured=true)` | Mail is set up, but the recipient's address in their user account isn't a valid email address. |
@@ -127,6 +127,7 @@ whenever a check finds a reservation due for a reminder. The order doesn't matte
    | `Email could not be sent: MailAuthenticationException: ...` | The SMTP username or password is wrong. |
    | `Email could not be sent: MailSendException: ...` | The server refused or couldn't be reached. The text after it says why, e.g. a wrong host or port, an unverified sender, or SES still in the sandbox. |
    | `Reservation reminders paused: ...` | `backend/sql/event_reminders.sql` hasn't been run (see above). |
+   | `A reminder that could not be sent will not be retried ...` | The table is from an earlier version of the script. Run `backend/sql/event_reminders.sql` again. |
 
 4. Edit the test reservation's title (expect "Reservation updated"), then cancel it (expect "Reservation cancelled").
 5. To check reminders, book a reservation that starts a little more than 24 hours from now, for example tomorrow, 30 minutes later than the current time (it still has to be on a bookable date, between 8 AM and 5 PM). The reminder should arrive roughly 30 minutes later. In the Supabase SQL editor, `select event_id, start_time, sent_at from public.event_reminders order by sent_at desc limit 5;` shows what was sent. Cancel the test reservation afterwards.

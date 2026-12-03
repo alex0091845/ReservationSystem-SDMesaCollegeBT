@@ -82,8 +82,8 @@ Defined in `src/main/resources/application.properties`.
 | `MAIL_ENABLED` | | `false` | Master switch for email. Unless it is `true`, every email is only written to the log. See [Email notifications](#email-notifications-r7-and-r8) |
 | `MAIL_FROM` | | empty | Sender, either `addr@example.com` or `BT-216 Events <addr@example.com>`. Nothing is sent while it is empty or not a valid address |
 | `MAIL_HOST` | | empty | SMTP server. Nothing is sent while it is empty |
-| `MAIL_PORT` | | `587` | STARTTLS is switched on in `application.properties` itself, not by an env var |
-| `MAIL_SMTP_AUTH` | | `true` | SMTP login. Set to `false` only for a local mail catcher that takes no login |
+| `MAIL_PORT` | | `587` | STARTTLS is switched on, and required, in `application.properties` itself |
+| `MAIL_SMTP_AUTH` | | `true` | SMTP login. Set to `false` only for a local mail catcher that takes no login; that also stops requiring STARTTLS |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | | empty | SMTP login. The password is a secret, treat it like the Supabase key |
 | `APP_FRONTEND_BASE_URL` | | empty | Public site address used for email buttons, e.g. `https://<cloudfront-domain>`. Without it the "View reservation" and "View calendar" buttons are left out |
 | `MAIL_REMINDER_HOURS_BEFORE` | | `24` | Whole hours before the start that the reminder goes out |
@@ -462,8 +462,8 @@ recurring booking shares one, which is how "delete the whole series" works.
    `sendCancelled` and `sendReminder`. Every email uses the one design in `EmailLayout`.
 2. Pass **raw** text into `EmailLayout.Content`. The layout escapes everything itself; escaping first
    would show `&amp;` in the email.
-3. Run the email tests: `ReservationEmailNotifierTest`, `EmailLayoutTest`, `EmailLinksTest`,
-   `EmailServiceTest`, `ReservationReminderJobTest`, `ReservationControllerEmailTest`.
+3. Look at the result in a local mail catcher: see
+   [`LOCAL_TESTING.md`](LOCAL_TESTING.md#try-the-emails-locally).
 
 **Debug a request**
 `curl -i -c jar -X POST localhost:8080/api/login -H 'Content-Type: application/json' -d '{"email":"…","password":"…"}'`
@@ -635,15 +635,24 @@ Which request sends what:
 | Request | Notifier method | Who gets an email |
 |---|---|---|
 | `POST /api/events` | `reservationBooked` | The organizer, also when an admin booked it for them. |
-| `POST /api/events/batch`, `POST /api/events/recurring` | `reservationSeriesBooked` | Each organizer **once**, with all of their dates in one summary. An admin's batch can hold several hosts' reservations, so several organizers may each get one. The summary lists 30 dates, then "and N more". A "series" of one date gets the normal single-booking email. |
+| `POST /api/events/batch`, `POST /api/events/recurring` | `reservationSeriesBooked` | Each organizer **once**, with all of their dates in one summary. An admin's batch can hold several hosts' reservations, so several organizers may each get one. The summary lists every date. A "series" of one date gets the normal single-booking email. |
 | `PATCH /api/events/{id}` | `reservationChanged(before, after)` | The organizer. If the host was changed, **both** the new and the previous host get an email. Nothing is sent when nothing the organizer would notice changed; only title, time, event type, description, department, visibility and host count. |
-| `DELETE /api/events/{id}`, `POST /api/events/{id}/cancel` | `reservationCancelled(event, actingUser)` | The organizer. When someone else cancelled it (an admin), the organizer's email names who did, and that person gets their own copy too. |
-| Closure description `PATCH`, saving Bookable Dates | none | Nobody. See [Known gaps](#known-gaps-in-email). |
+| `DELETE /api/events/{id}`, `POST /api/events/{id}/cancel` | `reservationCancelled(event, actingUser)` | The organizer. When someone else cancelled it (an admin), the organizer's email names who did, and that person gets their own copy too. A delete that removed no row (another request got there first) answers `404` and sends nothing. |
+| `PATCH /api/reservation-availability` (saving Bookable Dates) | `reservationsCancelledByClosure(events, actingUser)` | The organizer of each reservation the save cancelled, one email per reservation. The admin gets no copy: they confirmed the list on screen. |
+| Closure description `PATCH` | none | Nobody. |
 
 Closures (unavailable dates) and rows without a host never trigger an email. Accounts that are
 disabled or have no email address never receive one (the admin's own cancellation copy doesn't depend
 on that, it is their record). Each email has exactly one recipient, so nobody sees anyone else's
-address. Times are written in `America/Los_Angeles`, the same zone as the booking rules.
+address. Times are written in `America/Los_Angeles`, the same zone as the booking rules, and every
+time is labelled `PT` ("11:00 AM – 12:00 PM PT").
+
+Saving Bookable Dates cancels reservations inside a database function, so the controller can't see
+them in the response. `ReservationAvailabilityService.saveAndReport` reads the confirmed reservations
+that are still booked before the save, and afterwards reads which of them are now cancelled. The
+emails use the rows from that second read, so a reservation handed to another host in between is
+mailed to the host it has now. Both reads are best effort: if one fails, the save still succeeds,
+a warning is logged and no email follows.
 
 ### Why an email can never break a request
 
@@ -664,8 +673,8 @@ exist. Several layers make sure of that:
 6. SMTP connect, read and write timeouts are 10 seconds, so a hung mail server can't hold a mail
    thread forever.
 
-The price is that delivery is best effort. A failed email is logged and **not retried**, and the user
-is not told in the page.
+The price is that delivery is best effort. A failed confirmation email is logged and **not
+retried**, and the user is not told in the page. (Reminders are retried, see below.)
 
 `@Async` only takes effect when the method is called **from another bean**, through the proxy Spring
 puts around it. Calling an `@Async` method from inside its own class runs it synchronously. Keep that
@@ -677,11 +686,12 @@ in mind if you move code around.
 set, and `MAIL_FROM` is a valid address. Otherwise it logs a line like
 
 ```
-Email not sent (enabled=false, configured=false): subject="Reservation confirmed: CS Club — Wed, Mar 4, 9:00 AM", recipients=1
+Email not sent (enabled=false, configured=false): recipients=1
 ```
 
-and stops there. `configured=false` means `MAIL_HOST` or a valid `MAIL_FROM` is missing. Bodies and
-addresses are never logged: only the subject and how many recipients there were. Spring Boot's
+and stops there. `configured=false` means `MAIL_HOST` or a valid `MAIL_FROM` is missing. Bodies,
+subjects and addresses are never logged, only how many recipients there were: a subject carries the
+event title, which can belong to a private event. Spring Boot's
 `JavaMailSender` is read through an `ObjectProvider`, so even a missing mail bean can't stop the app
 from starting.
 
@@ -692,8 +702,8 @@ the backend starts, then every `MAIL_REMINDER_CHECK_INTERVAL_MINUTES` (5) minute
 end of the previous run. Each run:
 
 1. **Stops straight away if mail can't really be sent** (`EmailService.canSend()`). Otherwise it
-   would record reminders as sent that nobody received, and they would never be retried. So while
-   mail is off, the job does nothing at all and logs nothing.
+   would claim and release every due reminder on every run. So while mail is off, the job does
+   nothing at all and logs nothing.
 2. **Finds the due reservations**: not a closure, not cancelled, and starting inside this window:
 
    ```
@@ -705,7 +715,8 @@ end of the previous run. Each run:
    starts before *now*, so nothing that has already started gets a "reminder".
 3. **Claims each reminder, then sends it.** For every due reservation it inserts
    `(event_id, start_time)` into `event_reminders` *before* sending anything:
-   - the insert succeeds → this run owns that reminder, so it sends it;
+   - the insert succeeds → this run owns that reminder, so it sends it, on the job's own thread
+     (`EmailService.sendNow`), so it knows whether the mail server took it;
    - `23505` unique violation (`isUniqueViolation()`) → an earlier run or another backend already
      sent it, skip;
    - `23503` foreign-key violation → the reservation was deleted after it was read, skip;
@@ -714,14 +725,17 @@ end of the previous run. Each run:
      and end this run. The next run tries again.
 
 The key includes `start_time`, so a reservation moved to a new time gets a fresh reminder for the
-new time. The reminder says "today at 11:00 AM" or "tomorrow at 11:00 AM" by the Pacific calendar,
-and shows the full date otherwise.
+new time. The reminder says "today at 11:00 AM PT" or "tomorrow at 11:00 AM PT" by the Pacific
+calendar, and shows the full date otherwise.
 
-**At most once, on purpose.** Because the claim comes first, two backends running the job, or two
-runs close together, can never both send the same reminder. The other side of that trade-off: if
-sending fails *after* the claim (SMTP down, mail queue full, backend stopped before the queued email
-went out), that reminder is lost, because its row says it was handled. The design accepts a rare
-missing reminder in exchange for never sending duplicates.
+**Never twice, and retried when it fails.** Because the claim comes first, two backends running the
+job, or two runs close together, can never both send the same reminder. When the reminder then does
+not go out (the mail server refused it or was down, or the organizer could not be looked up), the job
+deletes the claim again, and the next run retries it for as long as the reservation is still inside
+the window. If the claim can't be deleted, the job logs
+`A reminder that could not be sent will not be retried ...` and that reminder is lost; the usual
+cause is an `event_reminders` table created before `DELETE` was granted, so rerun the script. A
+backend that stops between the claim and the send also loses that one reminder.
 
 **Who gets no reminder**
 - A reservation booked **less than about 23 hours** (hours-before minus lookback) before it starts.
@@ -744,14 +758,12 @@ confirmation emails work without it; only reminders wait for it.
 
 ### Known gaps in email
 
-- **Saving Bookable Dates sends no email.** Those cancellations happen inside a database function
-  (RPC) and never pass through `ReservationController`, so the notifier is never called. Organizers
-  whose reservations are cancelled that way are not told by email.
-- Failed emails are not retried, and the only record of a failure is a log line.
+- Failed confirmation emails are not retried, and the only record of a failure is a log line.
+  Reminders are retried while the reservation is still inside the reminder window.
+- When saving Bookable Dates cancels reservations and the lookup of those reservations fails, the
+  save still succeeds and no email is sent; only a warning is logged.
 - Reservations booked less than about 23 hours ahead get no reminder (see above).
 - There is no per-user setting to turn emails off.
-- The subject line, which contains the event title, is written to the server log for every email,
-  including private events. Bodies and addresses are not.
 
 ## 9. Glossary
 

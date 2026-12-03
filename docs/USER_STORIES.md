@@ -241,11 +241,11 @@ As a faculty member, I want an email when I book, change, or cancel, so that I h
 
 > **Built:** emails for every booking, change, and cancellation made from the reservation pages. An
 > edit only sends an email when something the organizer would notice changed (title, time, type,
-> description, department, visibility, or host). Blocked dates and disabled accounts get no email.
+> description, department, visibility, or host). Reservations cancelled by saving **Bookable Dates**
+> (AD3) send their organizers a cancellation email too. Blocked dates and disabled accounts get no
+> email. Every time in an email is labelled PT.
 > Emails stay off until the server's mail settings are filled in; see
 > [DEPLOYMENT.md](DEPLOYMENT.md#enabling-email) and [BACKEND.md](BACKEND.md#email-notifications-r7-and-r8).
->
-> **Not covered yet:** reservations cancelled by saving **Bookable Dates** (AD3) don't send an email.
 
 ### R8. Email reminder — Should
 As a faculty member, I want a reminder before my event, so that I don't forget it.
@@ -256,7 +256,8 @@ As a faculty member, I want a reminder before my event, so that I don't forget i
 - [X] Cancelled reservations and blocked dates get no reminder.
 
 > **Built:** the server checks every 5 minutes for reservations that are due a reminder, and records
-> each reminder it sends so nobody gets the same one twice. A reservation booked less than about 23
+> each reminder it sends so nobody gets the same one twice. A reminder that could not be sent is
+> tried again on the next check. A reservation booked less than about 23
 > hours before it starts gets no reminder, since its organizer just got the confirmation email.
 > Reminders need a one-time database script (`backend/sql/event_reminders.sql`); see
 > [DEPLOYMENT.md](DEPLOYMENT.md#enabling-email).
