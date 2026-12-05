@@ -53,8 +53,8 @@ export function renderMonthStage({
 
 function createMonthHeader(year, month, onChangeMonth) {
     const header = document.createElement("div");
-    const prevButton = createMonthNavButton("←", "Previous month", () => onChangeMonth(-1));
-    const nextButton = createMonthNavButton("→", "Next month", () => onChangeMonth(1));
+    const prevButton = createMonthNavButton("❮", "Previous month", () => onChangeMonth(-1));
+    const nextButton = createMonthNavButton("❯", "Next month", () => onChangeMonth(1));
     const title = document.createElement("h3");
 
     header.classList.add("month-header");

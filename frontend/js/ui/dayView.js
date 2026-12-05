@@ -228,9 +228,9 @@ function createDayHeader(selectedDate, isToday, onSelectDate) {
         `${FULL_WEEKDAY_NAMES[selectedDate.getDay()]}, ${monthNames[selectedDate.getMonth()]} ${selectedDate.getDate()}, ${selectedDate.getFullYear()}`;
 
     header.append(
-        createDayNavButton("←", "Previous day", () => onSelectDate(addDays(selectedDate, -1))),
+        createDayNavButton("❮", "Previous day", () => onSelectDate(addDays(selectedDate, -1))),
         title,
-        createDayNavButton("→", "Next day", () => onSelectDate(addDays(selectedDate, 1)))
+        createDayNavButton("❯", "Next day", () => onSelectDate(addDays(selectedDate, 1)))
     );
 
     return header;
