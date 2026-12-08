@@ -5,6 +5,7 @@ import tools.jackson.databind.ObjectMapper;
 import com.reservation.config.SupabaseClient;
 import com.reservation.services.AuthService;
 import com.reservation.services.ReservationAvailabilityService;
+import com.reservation.services.ReservationEmailNotifier;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
@@ -16,7 +17,8 @@ class ReservationControllerPrivacyTest {
     private final SupabaseClient supabase = mock(SupabaseClient.class);
     private final AuthService authService = mock(AuthService.class);
     private final ReservationController controller = new ReservationController(
-        supabase, new ObjectMapper(), authService, mock(ReservationAvailabilityService.class)
+        supabase, new ObjectMapper(), authService, mock(ReservationAvailabilityService.class),
+        mock(ReservationEmailNotifier.class)
     );
     private final ObjectMapper mapper = new ObjectMapper();
 

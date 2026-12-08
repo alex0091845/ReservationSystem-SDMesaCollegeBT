@@ -7,7 +7,10 @@ import tools.jackson.databind.node.ObjectNode;
 import com.reservation.config.SupabaseClient;
 import com.reservation.services.AuthService;
 import com.reservation.services.ReservationAvailabilityService;
+import com.reservation.services.ReservationEmailNotifier;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -30,6 +33,7 @@ import java.util.List;
 @RequestMapping("/api/events")
 public class ReservationController {
 
+    private static final Logger log = LoggerFactory.getLogger(ReservationController.class);
     private static final ZoneId RESERVATION_TIME_ZONE = ZoneId.of("America/Los_Angeles");
     private static final LocalTime RESERVATION_DAY_END = LocalTime.of(17, 0);
     private static final String HAS_CHECK_INS_MESSAGE =
@@ -39,13 +43,15 @@ public class ReservationController {
     private final ObjectMapper objectMapper;
     private final AuthService authService;
     private final ReservationAvailabilityService availability;
+    private final ReservationEmailNotifier emailNotifier;
 
     public ReservationController(SupabaseClient supabase, ObjectMapper objectMapper, AuthService authService,
-                                 ReservationAvailabilityService availability) {
+                                 ReservationAvailabilityService availability, ReservationEmailNotifier emailNotifier) {
         this.supabase = supabase;
         this.objectMapper = objectMapper;
         this.authService = authService;
         this.availability = availability;
+        this.emailNotifier = emailNotifier;
     }
 
     @GetMapping
@@ -123,7 +129,12 @@ public class ReservationController {
             }
 
             availability.validateDates(List.of(reservationDate(eventBody)));
-            return fromSupabase(supabase.postResponse("events", objectMapper.writeValueAsString(eventBody)));
+            SupabaseClient.SupabaseResponse saved = supabase.postResponse("events", objectMapper.writeValueAsString(eventBody));
+
+            if (saved.isSuccessful()) {
+                notifySafely(() -> writtenRows(saved).forEach(emailNotifier::reservationBooked));
+            }
+            return fromSupabase(saved);
         } catch (ResponseStatusException error) {
             return jsonError(error.getStatusCode().value(), error.getReason());
         } catch (IllegalArgumentException error) {
@@ -162,7 +173,7 @@ public class ReservationController {
             }
 
             validateAvailability(eventBodies);
-            return fromSupabase(supabase.postResponse("events", objectMapper.writeValueAsString(eventBodies)));
+            return saveSeries(eventBodies);
         } catch (ResponseStatusException error) {
             return jsonError(error.getStatusCode().value(), error.getReason());
         } catch (IllegalArgumentException error) {
@@ -245,7 +256,7 @@ public class ReservationController {
             }
 
             validateAvailability(eventBodies);
-            return fromSupabase(supabase.postResponse("events", objectMapper.writeValueAsString(eventBodies)));
+            return saveSeries(eventBodies);
         } catch (ResponseStatusException error) {
             return jsonError(error.getStatusCode().value(), error.getReason());
         } catch (IllegalArgumentException error) {
@@ -293,7 +304,15 @@ public class ReservationController {
                 validateStartsInFuture(eventBody);
                 availability.validateDates(List.of(reservationDate(eventBody)));
             }
-            return fromSupabase(supabase.patchResponse("events?id=eq." + id, objectMapper.writeValueAsString(eventBody)));
+            SupabaseClient.SupabaseResponse saved =
+                supabase.patchResponse("events?id=eq." + id, objectMapper.writeValueAsString(eventBody));
+
+            if (saved.isSuccessful()) {
+                notifySafely(() -> writtenRows(saved).forEach(
+                    updated -> emailNotifier.reservationChanged(existingEvent, updated)
+                ));
+            }
+            return fromSupabase(saved);
         } catch (ResponseStatusException error) {
             return jsonError(error.getStatusCode().value(), error.getReason());
         } catch (IllegalArgumentException error) {
@@ -327,10 +346,16 @@ public class ReservationController {
 
         // Check-ins are never cleared here. attendees.event_id has no ON DELETE rule, so if
         // someone checks in after the check above, Postgres refuses the delete instead.
-        return DeleteOutcome.toResponse(
-            supabase.delete("events?id=eq." + id),
-            HAS_CHECK_INS_MESSAGE
-        );
+        SupabaseClient.SupabaseResponse deleted = supabase.delete("events?id=eq." + id);
+
+        // Another request removed it first: nothing was deleted here, so no second email
+        if (deleted.deletedNothing()) {
+            return jsonError(404, "Reservation not found.");
+        }
+        if (deleted.isSuccessful()) {
+            notifySafely(() -> emailNotifier.reservationCancelled(existingEvent, getCurrentUser(request)));
+        }
+        return DeleteOutcome.toResponse(deleted, HAS_CHECK_INS_MESSAGE);
     }
 
     // Cancelling gives the reservation's time back so others can book the room (C1 #71, R6 #100).
@@ -363,7 +388,12 @@ public class ReservationController {
         if (deletionBlockedReason(id, existingEvent) == null) {
             SupabaseClient.SupabaseResponse deleted = supabase.delete("events?id=eq." + id);
 
+            // Another request removed it first: nothing was deleted here, so no second email
+            if (deleted.deletedNothing()) {
+                return jsonError(404, "Reservation not found.");
+            }
             if (deleted.isSuccessful()) {
+                notifySafely(() -> emailNotifier.reservationCancelled(existingEvent, getCurrentUser(request)));
                 return cancelOutcome("deleted", null);
             }
 
@@ -393,7 +423,42 @@ public class ReservationController {
             return jsonError(409, "This reservation is already cancelled.");
         }
 
+        notifySafely(() -> emailNotifier.reservationCancelled(cancelledRows.get(0), getCurrentUser(request)));
         return cancelOutcome("cancelled", cancelledRows.get(0).path("cancelled_at").asText());
+    }
+
+    // Batch and recurring creates insert every occurrence in one POST
+    private ResponseEntity<String> saveSeries(ArrayNode eventBodies) {
+        SupabaseClient.SupabaseResponse saved = supabase.postResponse("events", objectMapper.writeValueAsString(eventBodies));
+
+        if (saved.isSuccessful()) {
+            notifySafely(() -> emailNotifier.reservationSeriesBooked(writtenRows(saved)));
+        }
+        return fromSupabase(saved);
+    }
+
+    // R7 confirmation emails only follow a write Supabase confirmed. They are
+    // best-effort, so even reading the saved rows for them is guarded: nothing here
+    // may turn a saved reservation into an error response.
+    private void notifySafely(Runnable notification) {
+        try {
+            notification.run();
+        } catch (Exception error) {
+            log.warn("Reservation email could not be queued: {}", error.getClass().getSimpleName());
+        }
+    }
+
+    // Prefer: return=representation makes PostgREST answer a write with the rows it wrote
+    private List<JsonNode> writtenRows(SupabaseClient.SupabaseResponse response) {
+        JsonNode body = objectMapper.readTree(response.body());
+        List<JsonNode> rows = new ArrayList<>();
+
+        if (body != null && body.isArray()) {
+            for (JsonNode row : body) {
+                rows.add(row);
+            }
+        }
+        return rows;
     }
 
     // Tells the page whether the reservation is gone or kept as cancelled
@@ -605,8 +670,11 @@ public class ReservationController {
 
     private JsonNode getExistingEvent(int id) {
         try {
+            // The descriptive columns let a confirmation email say what changed or was
+            // cancelled; after a delete this row is the only copy left.
             String response = supabase.get(
-                "events?id=eq." + id + "&select=id,host_user_id,start_time,end_time,is_closure,cancelled_at"
+                "events?id=eq." + id + "&select=id,host_user_id,start_time,end_time,is_closure,cancelled_at," +
+                    "title,event_type,description,department,is_public"
             );
             JsonNode events = objectMapper.readTree(response);
 
