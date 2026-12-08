@@ -30,7 +30,7 @@ import {
     getDeleteMenuLabel,
     getCancelConfirmMessage,
     willCancelDelete,
-    getCancelOptionLabel,
+    setCancelButtonLabels,
     openCancelResultModal,
     bindCancelResultModal
 } from "./utils/reservationEditing.js";
@@ -812,9 +812,15 @@ async function openFacultyReservationEditModal(reservation) {
 
     renderFacultyReservationAttendees(reservation);
     updateFacultyReservationSeriesDeleteButton(reservation);
+    facultyReservationDeleteMenu.refresh();
 
-    if (elements.facultyReservationCancelReservationBtn) {
-        elements.facultyReservationCancelReservationBtn.textContent = getCancelOptionLabel(reservation, attendees);
+    if (elements.facultyReservationDeleteMenuBtn && elements.facultyReservationCancelReservationBtn) {
+        setCancelButtonLabels(
+            elements.facultyReservationDeleteMenuBtn,
+            elements.facultyReservationCancelReservationBtn,
+            reservation,
+            attendees
+        );
     }
 
     const isCancelled = Boolean(reservation.cancelled_at);
@@ -1057,7 +1063,11 @@ function setFacultyReservationDeleting(isDeleting, deleteMode = "cancel") {
 
     if (elements.facultyReservationDeleteMenuBtn) {
         elements.facultyReservationDeleteMenuBtn.disabled = isDeleting;
-        elements.facultyReservationDeleteMenuBtn.textContent = getDeleteMenuLabel(isDeleting, deleteMode);
+        elements.facultyReservationDeleteMenuBtn.textContent = getDeleteMenuLabel(
+            isDeleting,
+            deleteMode,
+            elements.facultyReservationDeleteMenuBtn.dataset.idleLabel
+        );
     }
 
     if (isDeleting) {
