@@ -252,9 +252,9 @@ As a faculty member, I want my half-filled booking form to be saved, so that I d
 ### AD1. Create user accounts — Must
 As an admin, I want to create accounts for faculty, so that only approved people can book.
 
-- [ ] Admin enters name, email, and role. Phone number is not required.
-- [ ] The system automatically suggests a random, temporary password when the admin opens the "Create New User" modal.
-- [ ] I should be able to override the system-suggested password via manual input.
+- [X] Admin enters name, email, and role. Phone number is not required.
+- [X] The system automatically suggests a random, temporary password when the admin opens the "Create New User" modal.
+- [X] I should be able to override the system-suggested password via manual input.
 - [ ] **Later** - The system notifies the user when the account is created (see F1).
 
 ### AD2. Manage users and access levels — Must
