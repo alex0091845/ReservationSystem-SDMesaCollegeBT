@@ -224,8 +224,19 @@ function createDayHeader(selectedDate, isToday, onSelectDate) {
 
     header.classList.add("day-header");
     title.classList.add("day-title");
-    title.textContent =
-        `${FULL_WEEKDAY_NAMES[selectedDate.getDay()]}, ${monthNames[selectedDate.getMonth()]} ${selectedDate.getDate()}, ${selectedDate.getFullYear()}`;
+    // Desktop shows the full month ("December"); phones show the short one ("Dec") so the
+    // title fits on one line between the arrows. zoom-calendar.css shows one span at a time.
+    const weekdayName = FULL_WEEKDAY_NAMES[selectedDate.getDay()];
+    const monthName = monthNames[selectedDate.getMonth()];
+    const dayAndYear = `${selectedDate.getDate()}, ${selectedDate.getFullYear()}`;
+    const longTitle = document.createElement("span");
+    const shortTitle = document.createElement("span");
+
+    longTitle.classList.add("day-title-long");
+    shortTitle.classList.add("day-title-short");
+    longTitle.textContent = `${weekdayName}, ${monthName} ${dayAndYear}`;
+    shortTitle.textContent = `${weekdayName}, ${monthName.slice(0, 3)} ${dayAndYear}`;
+    title.append(longTitle, shortTitle);
 
     header.append(
         createDayNavButton("←", "Previous day", () => onSelectDate(addDays(selectedDate, -1))),
@@ -255,6 +266,7 @@ function createDaySummary(eventCount, isToday) {
         : `${eventCount} ${eventCount === 1 ? "event" : "events"}`;
 
     summary.classList.add("day-summary");
+    summary.classList.toggle("is-empty", eventCount === 0);
     summary.textContent = countText;
 
     if (isToday) {

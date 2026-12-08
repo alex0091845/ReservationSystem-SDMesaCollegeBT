@@ -402,6 +402,11 @@
 
 /* Day level */
 
+/* The Day title has a long and a short version; phones switch to the short one. */
+.day-title-short {
+    display: none;
+}
+
 .day-summary {
     display: flex;
     align-items: center;
@@ -868,12 +873,57 @@
         gap: 2px;
     }
 
+    /* Phones: on every level the title sits centered between two 44px round buttons,
+       as on the board (PhoneDayNoView). */
     .year-header,
     .month-header,
     .day-header,
     .week-view-header {
-        grid-template-columns: 34px auto 34px minmax(0, 1fr);
+        grid-template-columns: 44px minmax(0, 1fr) 44px;
+        align-items: center;
+        gap: 8px;
     } 
+
+    .year-header .circle-NavBtn,
+    .month-header .circle-NavBtn,
+    .day-header .circle-NavBtn,
+    .week-view-header .circle-NavBtn {
+        width: 44px;
+        height: 44px;
+        font-size: 20px;
+    }
+
+    .year-header .year-title,
+    .month-header .month-title,
+    .day-header .day-title,
+    .week-view-header .week-view-title {
+        font-size: 17px;
+        text-align: center;
+    }
+
+    .day-title-long {
+        display: none;
+    }
+
+    .day-title-short {
+        display: inline;
+    }
+
+    /* The event count leaves the screen but stays for screen readers. An empty day keeps
+       "No events scheduled" on screen, so it doesn't look like the events failed to load.
+       The "Today" tag is read but not shown, since the week strip already marks today. */
+    .day-summary:not(.is-empty),
+    .day-summary.is-empty .day-today-badge {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+        border: 0;
+    }
 
     .year-header .zoom-toolbar,
     .month-header .zoom-toolbar,
