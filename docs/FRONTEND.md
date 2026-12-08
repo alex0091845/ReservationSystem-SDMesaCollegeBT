@@ -240,9 +240,10 @@ by `validateEditedReservations`, which excludes the reservation being edited fro
 (otherwise it would always collide with itself) and then feeds each newly planned block back into
 the list so the new blocks are checked against each other too.
 
-**Deleting.** Single delete, or "Delete Recurring Series" when 2+ reservations share a
-`recurrence_group_id`. Series delete loops one `DELETE` per reservation, sequentially. Both use
-`window.confirm`.
+**Deleting.** The button reads "Delete Reservation" or "Cancel Reservation", whichever the server
+will do (`willCancelDelete`), and runs it straight away. When 2+ reservations share a
+`recurrence_group_id` it opens a menu instead, to pick this reservation or "Delete Recurring
+Series". Series delete loops one `DELETE` per reservation, sequentially. Both use `window.confirm`.
 
 ---
 

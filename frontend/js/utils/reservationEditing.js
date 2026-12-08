@@ -88,9 +88,9 @@ export function moveReservationToCancelled(reservation, cancelledAt, reservation
     cancelledList.push({ ...reservation, cancelled_at: cancelledAt });
 }
 
-export function getDeleteMenuLabel(isBusy, mode = "cancel") {
+export function getDeleteMenuLabel(isBusy, mode = "cancel", idleLabel = "Cancel Reservation") {
     if (!isBusy) {
-        return "Cancel or Delete";
+        return idleLabel;
     }
 
     if (mode === "series") {
@@ -101,14 +101,20 @@ export function getDeleteMenuLabel(isBusy, mode = "cancel") {
 }
 
 // The server deletes a reservation that hasn't started and has no check-ins, and cancels
-// anything else, so the menu and prompt say which one is going to happen
+// anything else, so the button and prompt say which one is going to happen
 export function willCancelDelete(reservation, attendees) {
     return new Date(reservation.start_time) > new Date() &&
         getAttendeesForEvent(reservation, attendees).length === 0;
 }
 
-export function getCancelOptionLabel(reservation, attendees) {
-    return willCancelDelete(reservation, attendees) ? "Delete Reservation" : "Cancel Reservation";
+// The button says Cancel or Delete, never both. Only a recurring reservation opens the menu,
+// to pick between this reservation and the whole series.
+export function setCancelButtonLabels(menuButton, optionButton, reservation, attendees) {
+    const action = willCancelDelete(reservation, attendees) ? "Delete" : "Cancel";
+
+    menuButton.dataset.idleLabel = `${action} Reservation`;
+    menuButton.textContent = menuButton.dataset.idleLabel;
+    optionButton.textContent = `${action} This Reservation`;
 }
 
 export function getCancelConfirmMessage(reservationTitle, willDelete) {

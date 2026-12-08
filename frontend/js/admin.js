@@ -39,7 +39,7 @@ import {
     getDeleteMenuLabel,
     getCancelConfirmMessage,
     willCancelDelete,
-    getCancelOptionLabel,
+    setCancelButtonLabels,
     openCancelResultModal,
     bindCancelResultModal
 } from "./utils/reservationEditing.js";
@@ -647,9 +647,15 @@ async function openReservationEditModal(reservation) {
 
     renderAdminReservationAttendees(reservation);
     updateAdminReservationSeriesDeleteButton(reservation);
+    adminReservationDeleteMenu.refresh();
 
-    if (adminReservationCancelReservationBtn) {
-        adminReservationCancelReservationBtn.textContent = getCancelOptionLabel(reservation, attendees);
+    if (adminReservationDeleteMenuBtn && adminReservationCancelReservationBtn) {
+        setCancelButtonLabels(
+            adminReservationDeleteMenuBtn,
+            adminReservationCancelReservationBtn,
+            reservation,
+            attendees
+        );
     }
 
     const isCancelled = Boolean(reservation.cancelled_at);
@@ -841,7 +847,11 @@ function setAdminReservationDeleting(isDeleting, deleteMode = "cancel") {
 
     if (adminReservationDeleteMenuBtn) {
         adminReservationDeleteMenuBtn.disabled = isDeleting;
-        adminReservationDeleteMenuBtn.textContent = getDeleteMenuLabel(isDeleting, deleteMode);
+        adminReservationDeleteMenuBtn.textContent = getDeleteMenuLabel(
+            isDeleting,
+            deleteMode,
+            adminReservationDeleteMenuBtn.dataset.idleLabel
+        );
     }
 
     if (isDeleting) {
