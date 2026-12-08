@@ -353,6 +353,24 @@
         line-height: 1.1;
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
     }
+
+    .map-link-btn-desktop {
+        display: none;
+    }
+
+    .map-link-btn-mobile {
+        display: flex;
+        height: 60px;
+        border: 1px solid var(--mesa-blue);
+        border-radius: var(--radius-card);
+        background: #fff;
+        color: var(--mesa-blue);
+        cursor: pointer;
+    }
+
+    .map-link-btn-mobile:hover {
+        background: #eef2f7;
+    }
 }
 
 /* Dynamic Styles for Small Screens */

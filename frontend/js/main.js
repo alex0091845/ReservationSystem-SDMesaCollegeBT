@@ -106,7 +106,9 @@ const elements = {
     calendarQRCodeBtn: document.getElementById("calendarQRCodeBtn"),
     calendarQRCodeModalOverlay: document.getElementById("calendarQRModalOverlay"),
     calendarQRCodeModal: document.getElementById("calendarQRModal"),
-    calendarQRCodeModalCloseBtn: document.getElementById("calendarQRModalCloseBtn")
+    calendarQRCodeModalCloseBtn: document.getElementById("calendarQRModalCloseBtn"),
+    mapLinkBtnDesktop: document.getElementById("mapLinkBtnDesktop"),
+    mapLinkBtnMobile: document.getElementById("mapLinkBtnMobile")
 };
 
 const facultyReservationDeleteMenu = createActionMenu({
@@ -1599,7 +1601,18 @@ function bindEvents() {
             }
         );
     }
-
+    elements.mapLinkBtnDesktop.addEventListener(
+                "click",
+                event => {
+                    window.open('https://www.openstreetmap.org/directions?from=&to=32.803353%2C-117.170284#map=19/32.803827/-117.170100', '_blank', 'noopener,noreferrer');
+                }
+            );
+    elements.mapLinkBtnMobile.addEventListener(
+                "click",
+                event => {
+                    window.open('https://www.openstreetmap.org/directions?from=&to=32.803353%2C-117.170284#map=19/32.803827/-117.170100', '_blank', 'noopener,noreferrer');
+                }
+            );
 
     
 }
