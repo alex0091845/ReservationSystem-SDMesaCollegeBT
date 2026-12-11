@@ -933,6 +933,20 @@
         justify-self: stretch;
         margin-bottom: 0;
     }
+
+    /* Phones, Day and Month: no arrows, like Apple Calendar. The week strip, swiping and
+       the Back pill already change the day or month with a tap (WCAG 2.5.1), so the arrows
+       were a second way to do the same thing. Year keeps its arrows: it has no Back pill,
+       so they are the only way to change the year. Desktop keeps all of its arrows. */
+    .month-header .circle-NavBtn,
+    .day-header .circle-NavBtn {
+        display: none;
+    }
+
+    .month-header,
+    .day-header {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
