@@ -741,6 +741,17 @@
     line-height: 1.4;
 }
 
+.required-asterisk {
+    color: #d93025;
+    margin-left: 2px;
+    font-size: 18px;
+}
+
+.required-asterisk-label {
+    color: #d93025;
+    font-size: 14px;
+}
+
 .check-in-actions {
     display: flex;
     align-items: center;
