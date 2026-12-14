@@ -90,3 +90,13 @@ CREATE TABLE public.reservation_availability (
   last_bookable_date date,
   version bigint NOT NULL DEFAULT 0 CHECK (version >= 0)
 );
+
+-- Apply backend/sql/event_reminders.sql for grants and RLS. ON DELETE CASCADE keeps a
+-- reminder row from blocking a delete that cancel() would read as "has check-ins".
+CREATE TABLE public.event_reminders (
+  event_id integer NOT NULL,
+  start_time timestamp with time zone NOT NULL,
+  sent_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT event_reminders_pkey PRIMARY KEY (event_id, start_time),
+  CONSTRAINT event_reminders_event_id_fkey FOREIGN KEY (event_id) REFERENCES public.events(id) ON DELETE CASCADE
+);

@@ -99,9 +99,72 @@ The local app uses these settings for the backend process:
 | `AUTH_COOKIE_SECURE` | `false`, because local HTTP does not use TLS |
 | `AUTH_COOKIE_SAME_SITE` | `Lax` |
 | `AUTH_SESSION_HOURS` | `8` |
+| Email (`MAIL_*`) | Not set, so email is off and each email is only logged. See [Try the emails locally](#try-the-emails-locally) |
 
 These values are set for the local backend run. They do not change the EC2 environment file or the
 production CloudFront or S3 configuration.
+
+## Try the emails locally
+
+The backend emails a reservation's organizer when it is booked, changed or cancelled, and sends a
+reminder before it starts. The launcher sets no `MAIL_*` variables, so email stays **off**: nothing
+is sent, and each email the backend would have sent is logged in the PowerShell window instead:
+
+```
+Email not sent (enabled=false, configured=false): recipients=1
+```
+
+That is enough to check that booking, editing and cancelling trigger an email. Neither the subject
+nor the body is logged. Reminders don't run at all while email is off.
+
+To see the real emails, run a local SMTP catcher such as [Mailpit](https://mailpit.axllent.org/). It
+accepts every email on port `1025` and shows it in a web inbox at `http://localhost:8025`. Nothing
+leaves your computer, so nobody is emailed by accident, whatever addresses the test database holds.
+Start it before the launcher, for example with Docker:
+
+```powershell
+docker run -d --name mailpit -p 8025:8025 -p 1025:1025 axllent/mailpit
+```
+
+or download it from the Mailpit website and run `mailpit`.
+
+Then add these lines to `local-testing/local-settings.ps1`, the same ignored file that can hold the
+key. The launcher loads that file before it starts the backend, and the backend inherits the
+variables:
+
+```powershell
+$env:MAIL_ENABLED = 'true'
+$env:MAIL_HOST = 'localhost'
+$env:MAIL_PORT = '1025'
+$env:MAIL_FROM = 'BT-216 Events <noreply@example.com>'
+$env:MAIL_SMTP_AUTH = 'false'
+$env:APP_FRONTEND_BASE_URL = 'http://localhost:5500'
+```
+
+Why the `MAIL_SMTP_AUTH` line: SMTP login is on by default. With login on and no username or
+password, the backend won't connect and logs
+`Email could not be sent: MailAuthenticationException: ...`. Mailpit needs no login, so the variable
+turns it off. The same variable stops the backend from requiring STARTTLS, which Mailpit doesn't
+offer by default; with login on, the backend refuses to send to a server without it. If you use
+another catcher that offers STARTTLS with a self-signed certificate,
+also add `$env:SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE = 'false'`.
+
+`APP_FRONTEND_BASE_URL` makes the email buttons point at the local site. Without it the "View
+reservation" and "View calendar" buttons are left out.
+
+Stop the launcher with Ctrl+C, start it again, book a reservation, and the email appears in Mailpit.
+To go back to log-only, delete those lines.
+
+**Reminders** also need the `event_reminders` table in the test Supabase project. In its SQL Editor,
+run [`backend/sql/event_reminders.sql`](../backend/sql/event_reminders.sql) once, the same way as the
+[availability script](BACKEND.md#reservation-availability-setup). If the table is already there from
+an earlier version of the script, run it again: it now also lets the backend retry a reminder that
+could not be sent. Until then the PowerShell window
+shows `Reservation reminders paused: ...` whenever a reservation is due a reminder. To see one without
+waiting a day, also add `$env:MAIL_REMINDER_HOURS_BEFORE = '1'`, restart, and book a reservation that
+starts within the next hour; the reminder arrives within about 5 minutes. Remove that line again
+afterwards. The reminders you send are recorded in the shared test project, so they won't be sent
+twice from anyone's machine.
 
 ## What stays separate from production
 
@@ -130,3 +193,6 @@ remove or change the frontend, backend, or production runtime.
 - If the page loads but API requests fail, open DevTools Network and confirm the request URL starts
   with `http://localhost:5500/api/`. The local frontend server forwards that route to port `8080`.
 - Do not use `file://` to open an HTML page. ES modules require the frontend server.
+- If an email doesn't show up in Mailpit, look in the PowerShell window for a line starting with
+  `Email not sent` or `Email could not be sent`. `configured=false` means `MAIL_HOST` or a valid
+  `MAIL_FROM` is missing.

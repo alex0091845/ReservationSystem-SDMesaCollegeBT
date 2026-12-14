@@ -2,7 +2,7 @@
 
 Requirements for the BT building room reservation system at San Diego Mesa College, written as
 user stories. Based on the initial stakeholder meeting notes, then updated with the team's decisions
-from GitHub issues and pull requests (last updated November 10, 2026).
+from GitHub issues and pull requests (last updated November 26, 2026).
 
 **Format:** each story has a priority and acceptance criteria (what "done" means). Notes under a
 story record what the team has decided or built so far. Numbers like [#68] link to the GitHub issue or
@@ -232,12 +232,35 @@ As a faculty member, I want to cancel my reservation, so that the room is freed 
 ### R7. Email confirmation — Should
 As a faculty member, I want an email when I book, change, or cancel, so that I have a record.
 
-- [ ] **Later** - Sent only to the event organizer.
+- [X] I get an email when my reservation is booked, changed, or cancelled.
+- [X] Sent to the event organizer (the reservation's host), not to whoever made the change. When an
+  admin cancels someone else's reservation, the admin also gets their own copy.
+- [X] If a reservation is moved to another host, both the new and the previous host get an email.
+- [X] Booking a batch or a recurring series sends one email listing every date, not one per date.
+- [X] If an email can't be sent, the booking, change, or cancellation still goes through.
+
+> **Built:** emails for every booking, change, and cancellation made from the reservation pages. An
+> edit only sends an email when something the organizer would notice changed (title, time, type,
+> description, department, visibility, or host). Reservations cancelled by saving **Bookable Dates**
+> (AD3) send their organizers a cancellation email too. Blocked dates and disabled accounts get no
+> email. Every time in an email is labelled PT.
+> Emails stay off until the server's mail settings are filled in; see
+> [DEPLOYMENT.md](DEPLOYMENT.md#enabling-email) and [BACKEND.md](BACKEND.md#email-notifications-r7-and-r8).
 
 ### R8. Email reminder — Should
 As a faculty member, I want a reminder before my event, so that I don't forget it.
 
-- [ ] **Later** - Sent to the organizer only; timing to be decided.
+- [X] Sent to the organizer only, **24 hours** before the event starts. The timing is a server setting
+  (`MAIL_REMINDER_HOURS_BEFORE`), so it can be changed without touching the code.
+- [X] A reservation moved to a new time gets a reminder for the new time.
+- [X] Cancelled reservations and blocked dates get no reminder.
+
+> **Built:** the server checks every 5 minutes for reservations that are due a reminder, and records
+> each reminder it sends so nobody gets the same one twice. A reminder that could not be sent is
+> tried again on the next check. A reservation booked less than about 23
+> hours before it starts gets no reminder, since its organizer just got the confirmation email.
+> Reminders need a one-time database script (`backend/sql/event_reminders.sql`); see
+> [DEPLOYMENT.md](DEPLOYMENT.md#enabling-email).
 
 ### R9. Save a draft — Could
 As a faculty member, I want my half-filled booking form to be saved, so that I don't lose it if I leave the page.
@@ -285,7 +308,7 @@ when it's open.
 ### AD4. Manage any reservation — Must
 As an admin, I want to edit or cancel anyone's reservation, so that I can settle conflicts and fix problems.
 
-- [ ] **Later** - The organizer is notified when an admin changes or cancels their reservation (once emails exist, R7).
+- [X] The organizer is notified by email when an admin changes or cancels their reservation (R7).
 
 ### AD5. Manage event types — Should
 As an admin, I want to add, rename, recolor, or remove event types, so that the list stays current.
@@ -426,6 +449,7 @@ Written down so the design leaves room for them; **not in current scope**.
 6. **Calendar on other pages:** does this mean embedding on other college sites, a link, or something else?
    - TBD - later. Not part of MVP.
 9. **Reminder timing:** how long before the event?
+   - 24 hours before the start, to the organizer only (R8). It's a server setting, so it can be changed later.
 10. **Deactivated users:** what happens to their future reservations?
    - Have those future events not show up somehow?
 11. **Check-in window:** 15 minutes before and after [#71], or opening 10 minutes before the start [#50]?

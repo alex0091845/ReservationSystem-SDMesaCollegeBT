@@ -1,6 +1,8 @@
 package com.reservation.services;
 
 import com.reservation.config.SupabaseClient;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -11,12 +13,15 @@ import tools.jackson.databind.node.ObjectNode;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
 @Service
 public class ReservationAvailabilityService {
+    private static final Logger log = LoggerFactory.getLogger(ReservationAvailabilityService.class);
     public static final ZoneId TIME_ZONE = ZoneId.of("America/Los_Angeles");
     private static final String READ_ENDPOINT = "rpc/get_reservation_availability";
     private static final String SAVE_ENDPOINT = "rpc/save_reservation_availability";
@@ -24,6 +29,9 @@ public class ReservationAvailabilityService {
     private final ObjectMapper mapper;
 
     public record Availability(LocalDate lastBookableDate, Set<LocalDate> invalidDates, long version) {}
+
+    /** The saved settings, plus the reservations that this save cancelled (full rows). */
+    public record Saved(Availability settings, List<JsonNode> cancelledReservations) {}
 
     public static class CancellationConfirmationRequired extends RuntimeException {
         private final JsonNode reservations;
@@ -50,6 +58,15 @@ public class ReservationAvailabilityService {
     }
 
     public Availability save(JsonNode input) {
+        return saveAndReport(input).settings();
+    }
+
+    /**
+     * Saves the settings and reports which reservations the save cancelled, so their
+     * organizers can be told. Finding those rows is best-effort: a failed lookup
+     * leaves the list empty and never fails the save.
+     */
+    public Saved saveAndReport(JsonNode input) {
         Availability requested = read(input, true);
         ObjectNode update = mapper.createObjectNode();
         update.put("p_last_bookable_date", requested.lastBookableDate().toString());
@@ -57,6 +74,7 @@ public class ReservationAvailabilityService {
         requested.invalidDates().stream().sorted().forEach(date -> dates.add(date.toString()));
         update.put("p_version", requested.version());
         var confirmed = update.putArray("p_confirmed_cancellations");
+        List<Integer> confirmedIds = new ArrayList<>();
         JsonNode confirmations = input.path("confirmed_cancellations");
         if (!confirmations.isMissingNode()) {
             if (!confirmations.isArray()) throw new IllegalArgumentException("Confirmed cancellations must be an array of reservation IDs.");
@@ -65,8 +83,11 @@ public class ReservationAvailabilityService {
                     throw new IllegalArgumentException("Confirmed cancellations must contain valid reservation IDs.");
                 }
                 confirmed.add(id.asInt());
+                confirmedIds.add(id.asInt());
             }
         }
+        // Read before the save: afterwards a row cancelled long ago would look the same
+        List<JsonNode> stillBooked = activeReservations(confirmedIds);
         SupabaseClient.SupabaseResponse response;
         try {
             response = supabase.postResponse(SAVE_ENDPOINT, update.toString());
@@ -85,7 +106,8 @@ public class ReservationAvailabilityService {
                 if (!reservations.isArray() || reservations.isEmpty()) throw unavailable();
                 throw new CancellationConfirmationRequired(reservations);
             }
-            return read(result, false);
+            Availability saved = read(result, false);
+            return new Saved(saved, cancelledAmong(stillBooked));
         } catch (CancellationConfirmationRequired error) {
             throw error;
         } catch (ResponseStatusException error) {
@@ -93,6 +115,48 @@ public class ReservationAvailabilityService {
         } catch (Exception error) {
             throw unavailable();
         }
+    }
+
+    // The confirmed reservations that are not cancelled yet, as full rows
+    private List<JsonNode> activeReservations(List<Integer> ids) {
+        List<JsonNode> rows = new ArrayList<>();
+        if (ids.isEmpty()) return rows;
+        try {
+            JsonNode found = mapper.readTree(supabase.get(
+                "events?id=in.(" + joined(ids) + ")&cancelled_at=is.null&is_closure=eq.false&select=*"));
+            if (found != null && found.isArray()) found.forEach(rows::add);
+        } catch (Exception error) {
+            log.warn("Reservations to be cancelled could not be read, so no email will follow: {}",
+                error.getClass().getSimpleName());
+        }
+        return rows;
+    }
+
+    // Of the rows that were booked before the save, the ones that are cancelled now.
+    // Returned as they are after the save, not as they were read before it: if the
+    // reservation was handed to another host in between, the email must go to the
+    // host it was cancelled for.
+    private List<JsonNode> cancelledAmong(List<JsonNode> before) {
+        List<JsonNode> cancelled = new ArrayList<>();
+        if (before.isEmpty()) return cancelled;
+        try {
+            List<Integer> ids = new ArrayList<>();
+            for (JsonNode row : before) {
+                if (row.path("id").canConvertToInt()) ids.add(row.path("id").asInt());
+            }
+            if (ids.isEmpty()) return cancelled;
+            JsonNode found = mapper.readTree(supabase.get(
+                "events?id=in.(" + joined(ids) + ")&cancelled_at=not.is.null&is_closure=eq.false&select=*"));
+            if (found != null && found.isArray()) found.forEach(cancelled::add);
+        } catch (Exception error) {
+            log.warn("Cancelled reservations could not be read, so no email will follow: {}",
+                error.getClass().getSimpleName());
+        }
+        return cancelled;
+    }
+
+    private static String joined(List<Integer> ids) {
+        return String.join(",", ids.stream().distinct().map(String::valueOf).toList());
     }
 
     public void validateDates(Collection<LocalDate> dates) {

@@ -266,6 +266,7 @@ Things to know:
 - **`APP_CORS_ALLOWED_ORIGIN_PATTERNS` must match the browser's address bar exactly:** `https://`, no trailing slash, no path. The backend refuses to start if it's empty, and login fails if it doesn't match.
 - `.env` is already in `.gitignore`, so it won't be committed by accident. Never commit it.
 - `.env` is written with `nano` rather than pasted into the terminal like the files below, so the Supabase key doesn't end up in your shell history.
+- Email is optional and stays off until you add the `MAIL_*` lines. They are listed in [`DEPLOYMENT.md`](DEPLOYMENT.md#enabling-email), along with the one-time database script that reminders need.
 
 ---
 
