@@ -34,8 +34,8 @@ export function renderYearView({
 
 function createYearHeader(year, onShowYear) {
     const header = document.createElement("div");
-    const prevButton = createYearNavButton("←", `Show ${year - 1}`, () => onShowYear(year - 1));
-    const nextButton = createYearNavButton("→", `Show ${year + 1}`, () => onShowYear(year + 1));
+    const prevButton = createYearNavButton("❮", `Show ${year - 1}`, () => onShowYear(year - 1));
+    const nextButton = createYearNavButton("❯", `Show ${year + 1}`, () => onShowYear(year + 1));
     const title = document.createElement("h3");
 
     header.classList.add("year-header");
@@ -51,7 +51,7 @@ function createYearNavButton(arrow, label, onClick) {
     const button = document.createElement("button");
 
     button.type = "button";
-    button.classList.add("nav-btn");
+    button.classList.add("circle-NavBtn");
     button.textContent = arrow;
     button.setAttribute("aria-label", label);
     button.addEventListener("click", onClick);

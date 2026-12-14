@@ -48,9 +48,9 @@
 }
 
 .share-link-modal {
-    width: 510px;
-    height: 220px;
-    max-width: none;
+    width: 90vw;
+    height: auto;
+    max-width: 510px;
     max-height: none;
     overflow-y: auto;
     border-radius: var(--radius-modal);
@@ -63,6 +63,7 @@
     display: flex;
     justify-content: center;
     align-items: center;
+    overflow-wrap: anywhere;
     margin: 30px;
     color: #111827;
     font-size: 18px;
@@ -74,6 +75,7 @@
     justify-content: center;
     align-items: center;
     height: 30px;
+    margin: 10px;
 }
 
 .qr-modal-overlay {
@@ -194,7 +196,8 @@
     max-width: 860px;
 }
 
-.unavailable-modal {
+.unavailable-modal,
+.cancel-result-modal {
     max-width: 440px;
 }
 
@@ -738,6 +741,17 @@
     line-height: 1.4;
 }
 
+.required-asterisk {
+    color: #d93025;
+    margin-left: 2px;
+    font-size: 18px;
+}
+
+.required-asterisk-label {
+    color: #d93025;
+    font-size: 14px;
+}
+
 .check-in-actions {
     display: flex;
     align-items: center;
@@ -1192,6 +1206,16 @@
     line-height: 1;
     text-transform: uppercase;
     letter-spacing: 0.04em;
+}
+
+/* A cancelled reservation opens read-only: its form is inert and its actions are hidden */
+.reservation-read-only .reservation-actions {
+    display: none;
+}
+
+.reservation-read-only .reservation-grid .reservation-input {
+    background: #f3f4f6;
+    color: #374151;
 }
 
 .draft-exit-prompt {

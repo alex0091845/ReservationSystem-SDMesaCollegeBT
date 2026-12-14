@@ -50,8 +50,10 @@ These apply to every reservation story below.
 As a visitor, I want to see when the room is booked, so that I know what's happening and when it's free.
 
 - [X] The calendar is viewable without logging in.
-- [X] I can zoom between **Year, Month, Week, and Day** views, and go back with a Back button, the
-  breadcrumb, or the Esc key. A Today button jumps to the current date.
+- [X] I can zoom between **Year, Month, Week, and Day** views, and go back with the Esc key. On phones,
+  tapping a month or a day opens it, the Back pill goes up a level, and the week strip above the Day view opens
+  another day of that week. Swiping the Day view sideways changes the day, and swiping the week strip changes
+  the week. A Today button jumps to the current date.
 - [X] Regardless of the device, the calendar shows Day view [#87].
 - [X] Booked times, closed days, and hours outside 8 AM – 5 PM are clearly shown as unavailable.
 - [X] The red "current time" line stays visible on top of events.
@@ -250,9 +252,9 @@ As a faculty member, I want my half-filled booking form to be saved, so that I d
 ### AD1. Create user accounts — Must
 As an admin, I want to create accounts for faculty, so that only approved people can book.
 
-- [ ] Admin enters name, email, and role. Phone number is not required.
-- [ ] The system automatically suggests a random, temporary password when the admin opens the "Create New User" modal.
-- [ ] I should be able to override the system-suggested password via manual input.
+- [X] Admin enters name, email, and role. Phone number is not required.
+- [X] The system automatically suggests a random, temporary password when the admin opens the "Create New User" modal.
+- [X] I should be able to override the system-suggested password via manual input.
 - [ ] **Later** - The system notifies the user when the account is created (see F1).
 
 ### AD2. Manage users and access levels — Must

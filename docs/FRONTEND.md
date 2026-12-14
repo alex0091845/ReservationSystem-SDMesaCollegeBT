@@ -240,10 +240,12 @@ by `validateEditedReservations`, which excludes the reservation being edited fro
 (otherwise it would always collide with itself) and then feeds each newly planned block back into
 the list so the new blocks are checked against each other too.
 
-**Deleting.** Single delete, or "Delete Recurring Series" when 2+ reservations share a
-`recurrence_group_id`. Deleting a whole series sends a single `DELETE /events/series/{groupId}`; if
-the user can delete only part of the series (faculty), it loops one `DELETE` per reservation,
-sequentially. Both use `window.confirm`.
+**Deleting.** The button reads "Delete Reservation" or "Cancel Reservation", whichever the server
+will do (`willCancelDelete`), and runs it straight away. When 2+ reservations share a
+`recurrence_group_id` it opens a menu instead, to pick this reservation or "Delete Recurring
+Series". Deleting a whole series sends a single `DELETE /events/series/{groupId}`; if the user can
+delete only part of the series (faculty), it loops one `DELETE` per reservation, sequentially. Both
+use `window.confirm`.
 
 ---
 
@@ -331,6 +333,10 @@ Disable–Enable User buttons, and all of their reservations.
 - On the user form, a **blank password means "keep the current one"** and the field is deleted
   before sending. The plaintext password is also deleted from the in-memory user list after a
   successful save.
+- **Create User suggests a temporary password** (`utils/passwordGenerator.js`): 16 characters from
+  `crypto.getRandomValues`, mixing upper/lowercase, digits and symbols, without look-alikes like
+  `0`/`O` or `1`/`l`. It is shown in plain text so the admin can pass it on, and the admin can type
+  over it. Edit User never suggests one.
 - Reservation editing reuses the identical modal + time-picker + autosave + series-delete logic as
   `main.js`, against `#adminReservation*` element ids. **This is the largest duplication in the
   codebase** — the two `validateEditedReservations`, `getReservationSeries`, `deleteReservations`,
