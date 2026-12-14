@@ -43,6 +43,7 @@ import {
     openCancelResultModal,
     bindCancelResultModal
 } from "./utils/reservationEditing.js";
+import { generateTemporaryPassword } from "./utils/passwordGenerator.js";
 
 const facultyUserList = document.getElementById("facultyUserList");
 const userCount = document.getElementById("userCount");
@@ -66,6 +67,8 @@ const userForm = document.getElementById("userForm");
 const userModalTitle = document.getElementById("userModalTitle");
 const userModalSubtitle = document.getElementById("userModalSubtitle");
 const userSubmitBtn = document.getElementById("userSubmitBtn");
+const userPasswordInput = document.getElementById("userPassword");
+const userShowPasswordInput = document.getElementById("userShowPassword");
 
 const disableUserModalOverlay = document.getElementById("disableUserModalOverlay");
 const disableUserModalCloseBtn = document.getElementById("disableUserModalCloseBtn");
@@ -521,7 +524,12 @@ function openCreateUserModal() {
     userForm.reset();
     document.getElementById("userId").value = "";
     document.getElementById("userFormMessage").textContent = "";
-    document.getElementById("userPasswordHint").textContent = "Required for new users.";
+    document.getElementById("userPasswordHint").textContent =
+        "Suggested password. You can type your own (12 to 72 characters).";
+
+    userPasswordInput.value = generateTemporaryPassword();
+    // Shown by default so the admin can read it and pass it on to the new user
+    setUserPasswordVisibility(true);
 
     userModalTitle.textContent = "Create User";
     userModalSubtitle.textContent = "Add a new faculty user";
@@ -543,6 +551,7 @@ function openEditUserModal(user) {
     document.getElementById("userPassword").value = "";
     document.getElementById("userFormMessage").textContent = "";
     document.getElementById("userPasswordHint").textContent = "Leave blank to keep the current password.";
+    setUserPasswordVisibility(false);
 
     userModalTitle.textContent = "Edit User";
     userModalSubtitle.textContent = "Update faculty user information";
@@ -561,6 +570,12 @@ function closeUserModal() {
     userModalOverlay.setAttribute("aria-hidden", "true");
 
     userForm.reset();
+    setUserPasswordVisibility(false);
+}
+
+function setUserPasswordVisibility(isVisible) {
+    userShowPasswordInput.checked = isVisible;
+    userPasswordInput.type = isVisible ? "text" : "password";
 }
 
 function openUserStatusModal() {
@@ -956,6 +971,9 @@ function getUserFormErrorMessage(error, fallback) {
 }
 
 createUserBtn.addEventListener("click", openCreateUserModal);
+userShowPasswordInput.addEventListener("change", () => {
+    setUserPasswordVisibility(userShowPasswordInput.checked);
+});
 
 adminReservationForm.addEventListener("submit", async event => {
     event.preventDefault();

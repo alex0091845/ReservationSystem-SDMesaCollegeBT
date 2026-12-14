@@ -206,8 +206,12 @@
 
                     <div class="modal-field reservation-full">
                         <label class="modal-label" for="userPassword">Password</label>
-                        <input class="reservation-input" id="userPassword" name="password" type="password" autocomplete="new-password">
+                        <input class="reservation-input" id="userPassword" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="72" aria-describedby="userPasswordHint">
                         <small class="modal-hint" id="userPasswordHint">Required for new users.</small>
+                        <label class="show-password-option" for="userShowPassword">
+                            <input id="userShowPassword" type="checkbox">
+                            <span>Show password</span>
+                        </label>
                     </div>
                 </div>
 

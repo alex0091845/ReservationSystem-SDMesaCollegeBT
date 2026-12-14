@@ -330,6 +330,10 @@ Disable–Enable User buttons, and all of their reservations.
 - On the user form, a **blank password means "keep the current one"** and the field is deleted
   before sending. The plaintext password is also deleted from the in-memory user list after a
   successful save.
+- **Create User suggests a temporary password** (`utils/passwordGenerator.js`): 16 characters from
+  `crypto.getRandomValues`, mixing upper/lowercase, digits and symbols, without look-alikes like
+  `0`/`O` or `1`/`l`. It is shown in plain text so the admin can pass it on, and the admin can type
+  over it. Edit User never suggests one.
 - Reservation editing reuses the identical modal + time-picker + autosave + series-delete logic as
   `main.js`, against `#adminReservation*` element ids. **This is the largest duplication in the
   codebase** — the two `validateEditedReservations`, `getReservationSeries`, `deleteReservations`,
