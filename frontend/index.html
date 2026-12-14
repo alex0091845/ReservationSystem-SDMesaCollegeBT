@@ -144,21 +144,22 @@
                 </div>
 
                 <form class="check-in-form" id="eventCheckInForm">
+                    <p class="required-asterisk-label"><span class="required-asterisk">*</span> required field</p>
                     <div class="reservation-grid">
                         <div class="modal-field">
-                            <label class="modal-label" for="checkInFirstName">First Name *</label>
+                            <label class="modal-label" for="checkInFirstName">First Name <span class="required-asterisk">*</span></label>
                             <input class="reservation-input" id="checkInFirstName" name="first_name" type="text"
                                 autocomplete="given-name" required>
                         </div>
 
                         <div class="modal-field">
-                            <label class="modal-label" for="checkInLastName">Last Name *</label>
+                            <label class="modal-label" for="checkInLastName">Last Name <span class="required-asterisk">*</span></label>
                             <input class="reservation-input" id="checkInLastName" name="last_name" type="text"
                                 autocomplete="family-name" required>
                         </div>
 
                         <div class="modal-field">
-                            <label class="modal-label" for="checkInEmail">Email *</label>
+                            <label class="modal-label" for="checkInEmail">Email <span class="required-asterisk">*</span></label>
                             <input class="reservation-input" id="checkInEmail" name="email" type="email"
                                 autocomplete="email" required>
                         </div>
@@ -169,23 +170,23 @@
                                 inputmode="numeric">
                         </div>
                     </div>
+                    <div class="check-in-ui">
+                        <div class="check-in-actions">
+                            <button type="submit" class="reservation-primary-btn" id="eventCheckInSubmitBtn">
+                                Check In
+                            </button>
 
-                    <div class="check-in-actions">
+                            <p class="check-in-status" id="generateQRCode" role="QRCode"></p>
+                            <button type="button" class="reservation-primary-btn" id="qrCodeBtn">
+                                QR Code
+                            </button>
+
+                            <p class="check-in-status" id="shareLink" role="shareLink"></p>
+                            <button  type="button" class="reservation-primary-btn" id="shareLinkBtn">
+                                Share Link
+                            </button>
+                        </div>
                         <p class="check-in-status" id="eventCheckInStatus" role="status" aria-live="polite"></p>
-                        <button type="submit" class="reservation-primary-btn" id="eventCheckInSubmitBtn">
-                            Check In
-                        </button>
-
-                        <p class="check-in-status" id="generateQRCode" role="QRCode"></p>
-                        <button type="button" class="reservation-primary-btn" id="qrCodeBtn">
-                            QR Code
-                        </button>
-
-                        <p class="check-in-status" id="shareLink" role="shareLink"></p>
-                        <button  type="button" class="reservation-primary-btn" id="shareLinkBtn">
-                            Share Link
-                        </button>
-
                     </div>
                 </form>
             </section>
