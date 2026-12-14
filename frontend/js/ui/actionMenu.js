@@ -1,21 +1,33 @@
+// With a single option there is nothing to choose, so the trigger runs it directly and acts as a
+// plain button. Call refresh() after showing or hiding an option.
 export function createActionMenu({ trigger, menu }) {
     if (!trigger || !menu) {
         return {
-            close() {}
+            close() {},
+            refresh() {}
         };
     }
 
     const container = trigger.closest(".reservation-delete-menu");
 
+    function getVisibleItems() {
+        return Array.from(menu.querySelectorAll('[role="menuitem"]')).filter(item => !item.hidden);
+    }
+
     function getAvailableItems() {
-        return Array.from(menu.querySelectorAll('[role="menuitem"]')).filter(item => {
-            return !item.hidden && !item.disabled;
-        });
+        return getVisibleItems().filter(item => !item.disabled);
+    }
+
+    function hasChoice() {
+        return getVisibleItems().length > 1;
     }
 
     function close({ restoreFocus = false } = {}) {
         menu.hidden = true;
-        trigger.setAttribute("aria-expanded", "false");
+
+        if (trigger.hasAttribute("aria-haspopup")) {
+            trigger.setAttribute("aria-expanded", "false");
+        }
 
         if (restoreFocus) {
             trigger.focus();
@@ -51,8 +63,27 @@ export function createActionMenu({ trigger, menu }) {
         getAvailableItems()[0]?.focus();
     }
 
+    function refresh() {
+        close();
+
+        if (hasChoice()) {
+            trigger.setAttribute("aria-haspopup", "menu");
+            trigger.setAttribute("aria-controls", menu.id);
+            trigger.setAttribute("aria-expanded", "false");
+        } else {
+            trigger.removeAttribute("aria-haspopup");
+            trigger.removeAttribute("aria-controls");
+            trigger.removeAttribute("aria-expanded");
+        }
+    }
+
     trigger.addEventListener("click", event => {
         event.stopPropagation();
+
+        if (!hasChoice()) {
+            getAvailableItems()[0]?.click();
+            return;
+        }
 
         if (menu.hidden) {
             open();
@@ -104,5 +135,7 @@ export function createActionMenu({ trigger, menu }) {
         }
     }, true);
 
-    return { close };
+    refresh();
+
+    return { close, refresh };
 }
