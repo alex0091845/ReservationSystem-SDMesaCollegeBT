@@ -139,6 +139,11 @@
     cursor: not-allowed;
 }
 
+/* Hides the mobile map link button by default, so it only shows on screen width lower than or equal to 720px (done in responsive.css) */
+.map-link-btn-mobile {
+    display: none;
+}
+
 @media (max-width: 720px) {
     .navbar {
         flex-wrap: wrap;
