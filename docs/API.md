@@ -137,6 +137,7 @@ table names, constraint details, and database configuration are not exposed.
 | `POST` | `/api/events/recurring` | login ★ | Create a weekly series compactly |
 | `PATCH` | `/api/events/{id}` | faculty owner/admin ★ | Update one, including its event type |
 | `DELETE` | `/api/events/{id}` | faculty owner/admin ★ | Delete one that hasn't started and has no check-ins |
+| `DELETE` | `/api/events/series/{groupId}` | faculty owner/admin ★ | Delete a whole series (check-ins are kept, detached) |
 | `POST` | `/api/events/{id}/cancel` | faculty owner/admin ★ | Cancel one: free its time, removing it if it never happened |
 | `GET` | `/api/reservation-drafts` | login | Your drafts |
 | `POST` | `/api/reservation-drafts` | login ★ | Save/update a draft |
@@ -577,11 +578,37 @@ delete makes Postgres refuse the delete, which also comes back as the `409` belo
 | `409` | `{"error":"This reservation has check-ins, so it can't be deleted. Cancel it instead."}` |
 | `502` | `{"error":"The delete could not be completed. Please try again."}` |
 
-**There is no "delete series" endpoint.** The frontend deletes a recurring series by looking up
-every event sharing the `recurrence_group_id` and issuing one `DELETE` each, sequentially. That is
-not atomic — a failure part-way leaves the earlier ones deleted. Because occurrences that have
-started or have check-ins are now refused, deleting a series that is already under way stops at the
-first such occurrence.
+---
+
+### `DELETE /api/events/series/{groupId}`
+
+**Auth:** faculty owner or admin.
+
+Deletes all events that share the requested `recurrence_group_id`.
+
+Unlike `DELETE /api/events/{id}`, this does **not** apply the "hasn't started and has no
+check-ins" rule: past, in-progress and cancelled occurrences in the series are deleted too.
+
+The backend first loads all events in the recurring series and checks permission for every event before deleting anything. Faculty users may delete only recurring series they own, while admins may delete any series.
+
+After authorization succeeds, the backend collects the event IDs and **detaches** the related check-in records in one bulk request: their `event_id` is set to `null` and the rows are kept for later analysis. It then deletes all events in the recurring series in a second bulk request. If the detach fails, the series is left untouched. If the event deletion fails after the detach, the backend points the check-ins back at their events.
+
+A detached check-in keeps the person and the check-in time but no longer records which event it was for.
+
+**Success — `204 No Content`**, empty body.
+
+**Errors**
+
+| Status | Body | Cause |
+|---|---|---|
+| `404` | `{"error":"Recurring reservation series not found."}` | No events were found for the supplied group ID |
+| `403` | `{"error":"Manage unavailable dates in Bookable Dates."}` | The series contains an unavailable date |
+| `403` | `{"error":"You do not have permission to delete this reservation."}` | The caller does not have permission to delete one or more events in the series |
+| `502` | `{"error":"The check-in records for this recurring reservation series could not be detached, so the series was left in place."}` | Detaching the check-ins failed |
+| `409` | `{"error":"This recurring series is still referenced by other records, so it cannot be deleted."}` | Another database record still references one of the events |
+| `502` | `{"error":"The delete could not be completed. Please try again."}` | The event deletion failed for another reason |
+
+> **Note:** detaching the check-ins and deleting the events are separate backend-to-Supabase requests, so this operation is not a single PostgreSQL transaction.
 
 ---
 
@@ -1094,9 +1121,9 @@ old raw tokens once and signs users out.
 Only `PATCH` and `DELETE` on `/events/{id}` return a real `404`. Every other by-id read returns a
 `200` with an empty array. Check `array.length`, not the status.
 
-### 8. There is no `DELETE /api/events/series/{groupId}`
+### 8. Recurring series deletion is not fully atomic
 
-Series deletion is N sequential requests from the browser, and is not atomic.
+`DELETE /api/events/series/{groupId}` deletes a series in one request, and the frontend uses it when the user deletes a whole series. It falls back to deleting events one at a time through `DELETE /api/events/{id}` (which also deletes the check-ins) only when the user can delete just part of a series. The backend performs the check-in detach and event deletion as two separate Supabase requests, so the operation is not a single PostgreSQL transaction.
 
 ### 9. The 8 AM start of the day is not enforced
 
