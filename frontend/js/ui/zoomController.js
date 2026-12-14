@@ -65,6 +65,15 @@ export function renderZoomStage({
     const todaySlot = getOrCreateChild(weekView, "zoom-today", "append");
     let activeHeader = null;
 
+    // Redrawing below replaces the header's arrow buttons. If one had keyboard focus,
+    // remember which one (0 = previous, 1 = next) so focus can move to its replacement.
+    const focusedArrow = weekView.contains(document.activeElement)
+        ? document.activeElement.closest(".circle-NavBtn")
+        : null;
+    const focusedArrowIndex = focusedArrow
+        ? [...focusedArrow.parentElement.querySelectorAll(".circle-NavBtn")].indexOf(focusedArrow)
+        : -1;
+
     // CSS in zoom-calendar.css hides the week header and grid while another level is showing.
     weekView.dataset.zoomLevel = zoomLevel;
     const navLostFocus = renderNav(nav, { zoomLevel, year, selectedDate, onSetZoomLevel });
@@ -130,6 +139,11 @@ export function renderZoomStage({
 
     if (activeHeader) {
         activeHeader.appendChild(toolbar);
+    }
+
+    // Give keyboard focus back to the same arrow in the new header (see above).
+    if (focusedArrowIndex !== -1) {
+        activeHeader?.querySelectorAll(".circle-NavBtn")[focusedArrowIndex]?.focus();
     }
     //bar.hidden = true;
 
