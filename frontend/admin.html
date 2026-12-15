@@ -225,6 +225,27 @@
         </div>
     </div>
 
+    <!-- Shown after a user is created -->
+    <div class="modal-overlay" id="userCreatedModalOverlay" aria-hidden="true">
+        <div class="modal user-created-modal" role="dialog" aria-modal="true"
+            aria-labelledby="userCreatedModalTitle" aria-describedby="userCreatedModalMessage">
+            <div class="modal-topbar">
+                <div class="modal-title-group">
+                    <h2 class="modal-event-title" id="userCreatedModalTitle">User Created</h2>
+                </div>
+
+                <button type="button" class="modal-close-btn" id="userCreatedModalCloseBtn" aria-label="Close">&times;</button>
+            </div>
+
+            <div class="modal-content" id="userCreatedModalMessage">
+                <p class="modal-value">
+                    An email was sent to <span id="userCreatedName"></span> at <strong id="userCreatedEmail"></strong>.
+                    To activate their account, they must accept the terms and change their temporary password.
+                </p>
+            </div>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="disableUserModalOverlay" aria-hidden="true">
         <div class="modal disable-user-modal" role="dialog" aria-modal="true" aria-labelledby="disableUserModalTitle">
             <div class="modal-topbar">

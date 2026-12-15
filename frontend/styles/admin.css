@@ -391,6 +391,19 @@
     accent-color: var(--mesa-blue);
 }
 
+.user-created-modal {
+    max-width: 460px;
+}
+
+.user-created-modal p {
+    margin: 0;
+}
+
+/* A long email wraps instead of widening the window */
+.user-created-modal strong {
+    overflow-wrap: anywhere;
+}
+
 .disable-user-confirmation {
     padding: 28px 30px 30px;
 }

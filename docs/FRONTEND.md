@@ -82,7 +82,7 @@ Cross-site cookies also need the backend on `AUTH_COOKIE_SAME_SITE=None` + `AUTH
 frontend/
 ├── index.html          calendar page — also contains the markup for 3 modals
 ├── login.html
-├── admin.html          also contains the markup for its 3 modals
+├── admin.html          also contains the markup for its modals
 ├── js/
 │   ├── api.js          ★ the ONLY file that talks to the backend
 │   ├── main.js         ★ index.html controller — state, render loop, edit modal
@@ -335,6 +335,9 @@ Disable–Enable User buttons, and all of their reservations.
   `crypto.getRandomValues`, mixing upper/lowercase, digits and symbols, without look-alikes like
   `0`/`O` or `1`/`l`. It is shown in plain text so the admin can pass it on, and the admin can type
   over it. Edit User never suggests one.
+- **After Create User, a "User Created" window confirms it** (#96). It says an email was sent
+  and that the user must accept the terms and change their temporary password to activate their
+  account. It doesn't show the password.
 - Reservation editing reuses the identical modal + time-picker + autosave + series-delete logic as
   `main.js`, against `#adminReservation*` element ids. **This is the largest duplication in the
   codebase** — the two `validateEditedReservations`, `getReservationSeries`, `deleteReservations`,

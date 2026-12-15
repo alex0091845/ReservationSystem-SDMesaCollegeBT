@@ -70,6 +70,11 @@ const userSubmitBtn = document.getElementById("userSubmitBtn");
 const userPasswordInput = document.getElementById("userPassword");
 const userShowPasswordInput = document.getElementById("userShowPassword");
 
+const userCreatedModalOverlay = document.getElementById("userCreatedModalOverlay");
+const userCreatedModalCloseBtn = document.getElementById("userCreatedModalCloseBtn");
+const userCreatedName = document.getElementById("userCreatedName");
+const userCreatedEmail = document.getElementById("userCreatedEmail");
+
 const disableUserModalOverlay = document.getElementById("disableUserModalOverlay");
 const disableUserModalCloseBtn = document.getElementById("disableUserModalCloseBtn");
 const disableUserCancelBtn = document.getElementById("disableUserCancelBtn");
@@ -578,6 +583,21 @@ function setUserPasswordVisibility(isVisible) {
     userPasswordInput.type = isVisible ? "text" : "password";
 }
 
+function openUserCreatedModal({ name, email }) {
+    userCreatedName.textContent = name;
+    userCreatedEmail.textContent = email;
+
+    userCreatedModalOverlay.classList.add("active");
+    userCreatedModalOverlay.setAttribute("aria-hidden", "false");
+    userCreatedModalCloseBtn.focus();
+}
+
+function closeUserCreatedModal() {
+    userCreatedModalOverlay.classList.remove("active");
+    userCreatedModalOverlay.setAttribute("aria-hidden", "true");
+    createUserBtn.focus();
+}
+
 function openUserStatusModal() {
     if (!selectedUser || isAdminUser(selectedUser)) {
         return;
@@ -912,6 +932,7 @@ userForm.addEventListener("submit", async event => {
     const formData = new FormData(userForm);
     const userData = Object.fromEntries(formData.entries());
     const password = (userData.password || "").trim();
+    let createdAccount = null;
 
     if (modalMode === "create") {
         delete userData.id;
@@ -928,6 +949,11 @@ userForm.addEventListener("submit", async event => {
                 ...createdUser,
                 enabled: createdUser.enabled !== false
             });
+
+            createdAccount = {
+                name: `${createdUser.first_name ?? userData.first_name} ${createdUser.last_name ?? userData.last_name}`.trim(),
+                email: createdUser.email || userData.email
+            };
         } catch (error) {
             console.error("Could not create user:", error);
             userFormMessage.textContent = getUserFormErrorMessage(error, "Could not create the user.");
@@ -970,6 +996,10 @@ userForm.addEventListener("submit", async event => {
     renderUsers();
     renderUserDetails();
     closeUserModal();
+
+    if (createdAccount) {
+        openUserCreatedModal(createdAccount);
+    }
 });
 
 function getUserFormErrorMessage(error, fallback) {
@@ -1243,6 +1273,8 @@ userSortSelect.addEventListener("change", event => {
 userModalCloseBtn.addEventListener("click", closeUserModal);
 userCancelBtn.addEventListener("click", closeUserModal);
 
+userCreatedModalCloseBtn.addEventListener("click", closeUserCreatedModal);
+
 disableUserModalCloseBtn.addEventListener("click", closeDisableUserModal);
 disableUserCancelBtn.addEventListener("click", closeDisableUserModal);
 disableUserConfirmBtn.addEventListener("click", handleConfirmUserStatusChange);
@@ -1254,6 +1286,7 @@ adminReservationCancelReservationBtn.addEventListener("click", handleAdminReserv
 adminReservationDeleteSeriesBtn.addEventListener("click", handleAdminReservationDeleteSeries);
 
 bindBackdropClose(userModalOverlay, closeUserModal);
+bindBackdropClose(userCreatedModalOverlay, closeUserCreatedModal);
 bindBackdropClose(disableUserModalOverlay, closeDisableUserModal);
 bindBackdropClose(adminReservationModalOverlay, requestCloseReservationEditModal);
 bindCancelResultModal(cancelResultModalOverlay);
@@ -1271,6 +1304,13 @@ document.addEventListener("keydown", event => {
         disableUserModalOverlay.classList.contains("active")
     ) {
         closeDisableUserModal();
+    }
+
+    if (
+        event.key === "Escape" &&
+        userCreatedModalOverlay.classList.contains("active")
+    ) {
+        closeUserCreatedModal();
     }
 
     if (
